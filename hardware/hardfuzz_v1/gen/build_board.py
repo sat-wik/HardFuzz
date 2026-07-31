@@ -25,11 +25,11 @@ BLOCKS = [
     ("USB",         "usb.kicad_sch",        usb_sheet.populate,        "A3"),
     ("ESP32",       "esp32.kicad_sch",      esp32_sheet.populate,      "A3"),
 ]
-RAILS = {"+5V", "+3V3", "+1V0", "+1V8", "GND"}   # global already (power symbols)
+RAILS = {"+5V", "+3V3", "+1V2", "GND"}   # global already (power symbols)
 # rails needing a PWR_FLAG: regulator outputs (driven through the inductor, not a
 # power-output pin) + VREF (sourced externally). FT_1V8/FT_REF are driven by the
 # FT2232's own VREGOUT/REF outputs, so they must NOT get a flag (double-driver).
-FLAGS = ["+3V3", "+1V0", "+1V8", "VREF"]
+FLAGS = ["+3V3", "+1V2", "VREF"]
 
 
 def _block_nets(fn):

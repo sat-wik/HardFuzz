@@ -13,3 +13,7 @@ _autosave-*
 ~*.lck
 *.lck
 
+
+# Freerouting working files
+*.dsn
+*.ses

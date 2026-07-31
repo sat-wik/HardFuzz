@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from kigen import Schematic
 
 ESP = "RF_Module:ESP32-S3-WROOM-1"   # 2:3V3 3:EN 27:IO0 13:USB_D- 14:USB_D+
-#   10:IO17 11:IO18 4:IO4 5:IO5 38:IO2   1/40/41:GND
+#   10:IO17 11:IO18 4:IO4 5:IO5 38:IO2 39:IO1(ADC1_CH0)   1/40/41:GND
 USBC = "Connector:USB_C_Receptacle"
 HDR3 = "Connector_Generic:Conn_01x03"
 C, R, LED, SW = "Device:C", "Device:R", "Device:LED", "Switch:SW_Push"
@@ -33,6 +33,7 @@ def populate(s):
         "13": "ESP_USB_DM", "14": "ESP_USB_DP",
         "10": "HOST_TXD", "11": "HOST_RXD",      # UART1 -> FPGA ctrl_regs (arm faults)
         "4": "DUT_TXD", "5": "DUT_RXD",          # UART2 -> DUT (drive + read RESULT)
+        "39": "VREF_SENSE",                       # IO1/ADC1_CH0 -> target VREF sense (2:1 divider)
         "38": "ESP_STAT"},                        # IO2 -> BLE/activity LED
         "RF_Module:ESP32-S3-WROOM-1", nc_unused=True, mpn="ESP32-S3-WROOM-1-N8")
     rail("+3V3", 120, 55, "#PWR50")

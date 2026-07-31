@@ -3,8 +3,9 @@
 
 FT2232HQ dual bridge: channel A -> JTAG (FPGA config), channel B -> host UART.
 USB-C in via USBLC6 ESD; 12 MHz crystal; internal 1V8 reg (VREGOUT) feeds VCORE/
-VPLL/VPHY; VCCIO @ +3V3. QSPI config flash (MX25L3233F) to the FPGA config bus.
-JTAG_*/HOST_*/FLASH_* nets join the FPGA sheet at assembly.
+VPLL/VPHY; VCCIO @ +3V3. x1 SPI config flash (MX25L3233F) on the iCE40 config bus
+(SCK/CS/MOSI/MISO; WP#/HOLD# tied high). JTAG_*/HOST_*/FLASH_* nets join the FPGA
+sheet at assembly.
 
 NOTE: the FTDI descriptor EEPROM (93LC56) is omitted here — optional (FT2232H
 runs on default VID/PID without it); add later for the auto-detect USB id.
@@ -77,10 +78,11 @@ def populate(s):
           {"1": "USB_DP", "6": "USB_DP", "3": "USB_DM", "4": "USB_DM",
            "5": "+5V", "2": "GND"}, "Package_TO_SOT_SMD:SOT-23-6", mpn="USBLC6-2SC6")
 
-    # ---------------- QSPI config flash ----------------
+    # ---------------- x1 SPI config flash (iCE40 boot) ----------------
+    # SCK/CS/MOSI(SI)/MISO(SO) to the iCE40 config pins; WP#(IO2)/HOLD#(IO3) tied high
     s.add(FLASH, "U3", "MX25L3233F", 400, 120, {
-        "16": "FLASH_CCLK", "7": "FLASH_CS", "15": "FLASH_D0", "8": "FLASH_D1",
-        "9": "FLASH_D2", "1": "FLASH_D3", "2": "+3V3", "10": "GND"},
+        "16": "FLASH_SCK", "7": "FLASH_CS", "15": "FLASH_MOSI", "8": "FLASH_MISO",
+        "9": "+3V3", "1": "+3V3", "2": "+3V3", "10": "GND"},
         "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", nc_unused=True, mpn="MX25L3233FM2I-08G")
     rail("+3V3", 400, 70, "#PWR34")
     gnd(400, 165, "#PWR35")

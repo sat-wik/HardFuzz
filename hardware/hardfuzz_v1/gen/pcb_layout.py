@@ -53,7 +53,7 @@ def place_pass():
     for fp in board.GetFootprints():
         groups.setdefault(sheet.get(fp.GetReference(), 'root'), []).append(fp)
 
-    GAP, PAD, MARGIN = 2.5, 9.0, 10.0
+    GAP, PAD, MARGIN = 5.0, 14.0, 10.0   # roomier: absorb off-center courtyards, avoid overlaps
 
     def pack(fps, wmax):                            # shelf-pack a subsystem, big parts first
         items = sorted(fps, key=lambda f: -max(fp_size(f)))
@@ -84,6 +84,49 @@ def place_pass():
         for f, dx, dy in placed:
             f.SetPosition(pcbnew.VECTOR2I(MM(ox + dx), MM(oy + dy)))
 
+    # de-clash: nudge any footprint whose courtyard still overlaps a neighbour
+    # (big connectors have off-center courtyards the shelf-pack can't foresee) to
+    # the nearest clear spot. Iterates until no overlaps remain.
+    def cbbox(f):
+        try:
+            poly = f.GetCourtyard(pcbnew.F_CrtYd)
+            if poly.OutlineCount():
+                return poly.BBox()
+        except Exception:
+            pass
+        return f.GetBoundingBox(False, False)
+    def area(f):
+        bb = cbbox(f); return mm(bb.GetWidth()) * mm(bb.GetHeight())
+    import math
+    fps = list(board.GetFootprints())
+    moved = 0
+    for _ in range(300):
+        clash = None
+        for i in range(len(fps)):
+            bi = cbbox(fps[i])
+            for j in range(i + 1, len(fps)):
+                if bi.Intersects(cbbox(fps[j])):
+                    clash = (fps[i], fps[j]); break
+            if clash:
+                break
+        if not clash:
+            break
+        mover = min(clash, key=area)                # relocate the smaller part
+        px, py = mm(mover.GetPosition().x), mm(mover.GetPosition().y)
+        ok = False
+        for rad in range(3, 90, 2):
+            for ang in range(0, 360, 20):
+                nx = px + rad * math.cos(math.radians(ang))
+                ny = py + rad * math.sin(math.radians(ang))
+                mover.SetPosition(pcbnew.VECTOR2I(MM(nx), MM(ny)))
+                if not any(cbbox(mover).Intersects(cbbox(o)) for o in fps if o is not mover):
+                    ok = True; break
+            if ok:
+                break
+        if not ok:
+            mover.SetPosition(pcbnew.VECTOR2I(MM(px), MM(py))); break
+        moved += 1
+
     # board outline sized to the placement + margin
     xs, ys = [], []
     for fp in board.GetFootprints():
@@ -102,7 +145,7 @@ def place_pass():
     board.Add(rect)
 
     board.Save(PCB)
-    print(f"pass 1: {len(board.GetFootprints())} footprints grouped, "
+    print(f"pass 1: {len(board.GetFootprints())} footprints grouped, {moved} de-clashed, "
           f"board {x1-x0:.0f}x{y1-y0:.0f}mm, 4 layers")
 
 
