@@ -59,10 +59,17 @@ idf.py -p /dev/tty.usbmodemXXXX flash monitor    # program over the ESP's USB-C 
 |---|---|---|
 | IO17 | `HOST_TXD` | FPGA `uart_rx` (arm faults over `ctrl_regs`) |
 | IO18 | `HOST_RXD` | FPGA `uart_tx` (read status) |
-| IO4  | `DUT_TXD`  | DUT header J7 pin 1 (drive the target) |
-| IO5  | `DUT_RXD`  | DUT header J7 pin 2 (read `RESULT`) |
+| IO4  | `DUT_TXD`  | DUT header J7 pin 1, through U13 (drive the target) |
+| IO5  | `DUT_RXD`  | DUT header J7 pin 2, through U10 (read `RESULT`) |
 | IO2  | `ESP_STAT` | BLE/activity LED |
+| IO21 | `FPGA_CRESET` | FPGA reset, active low. Open-drain only, never drive it high |
+| IO14 | `FPGA_DONE` | FPGA CDONE, high when the FPGA is configured |
+| IO1  | `VREF_SENSE` | target `VREF` / 4 (ADC1_CH0) |
 | USB  | —          | USB-C J6 (program + power) |
+
+The DUT UART runs at `VREF` level. It works only when the target supplies `VREF` (for example on J7 pin 4) and
+the FPGA is configured, because CDONE enables U10 and U13. The firmware does not use IO21, IO14
+or IO1 yet; `hf_config.hpp` does not define them.
 
 ## Flow
 

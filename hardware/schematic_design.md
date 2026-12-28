@@ -1,5 +1,9 @@
 # HardFuzz v1 — Schematic Design
 
+> **Obsolete.** This describes the old Artix-7 / TXS0108E design. Do not build, power or program
+> the board from it. The current design is in [hardfuzz_v1/gen/](hardfuzz_v1/gen/)
+> (`*_sheet.py`). The CAN termination rule (§10, item 5) still applies.
+
 The electrical design for the v1 PCB, at the level of detail you draw straight into
 KiCad: block diagram, power tree, part selection, and the net-by-net connection list per
 block. This is the engineering; symbol placement and routing in KiCad are mechanical once

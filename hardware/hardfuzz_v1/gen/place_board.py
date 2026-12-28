@@ -308,5 +308,6 @@ def verify():
 
 
 if __name__ == "__main__":
+    raise SystemExit("superseded by board_layout.py + route_board.py; this would overwrite the routed board")
     if "--verify" in sys.argv: verify()
     else: place_pass()

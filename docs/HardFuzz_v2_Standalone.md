@@ -27,14 +27,15 @@ over Bluetooth. Same evidence, no bench PC.
   │                    │                                        │
   │                   real-time fault injection (unchanged)     │
   │                                                             │
-  │   FT2232  ── USB-C ──►  dev only: FPGA JTAG + flash program │
+  │   FT2232  ── USB-C ──►  dev: FPGA flash + 2nd control UART  │
   └─────────────────────────────────────────────────────────────┘
 ```
 
 The **ESP32-S3** replaces the host PC. It runs the campaign engine, arms the FPGA over UART
 (the same `ctrl_regs` register protocol), drives the DUT and reads its `RESULT` lines, and
-serves everything to the app over BLE. The **FT2232 stays for development only** (FPGA JTAG
-+ flashing); its runtime UART is freed up and handed to the ESP32.
+serves everything to the app over BLE. The **FT2232 stays for development**: it programs the
+FPGA's SPI flash (the iCE40 has no JTAG). Its channel B is wired to the FPGA as a second control
+UART, so a PC can still drive the board.
 
 **Why ESP32-S3:** ~$2, integrated-antenna module (WROOM-1), BLE built in, dual-core, and it
 compiles **C++17 via ESP-IDF** — which matters because the engine below ports almost as-is.
@@ -91,12 +92,11 @@ Use a raised MTU (247) and notifications; results stream faster than faults exec
 ## 6. Firmware structure (ESP-IDF)
 
 ```
-firmware/esp32/
-  main.cpp            init UARTs (FPGA control, DUT) + NimBLE GATT server + engine
-  ble_service.cpp     the GATT service above; Control writes -> engine calls;
-                      Result/Status notifications
-  esp_transport.hpp   Transport impl over UART1 -> FPGA ctrl_regs  (SerialTransport)
-  esp_dut.hpp         DutRunner impl over UART2 -> DUT             (SerialDutRunner)
+firmware/esp32/main/
+  main.cpp                init UARTs (FPGA control, DUT) + NimBLE GATT server + engine
+  ble_service.cpp         the GATT service above; Control writes -> engine calls;
+                          Result/Status notifications
+  esp_uart_transport.hpp  Transport impl, used twice: UART1 -> FPGA ctrl_regs, UART2 -> DUT
   # reuses host/include/hardfuzz/*.hpp verbatim (fault, coverage, campaign, reg_client, json)
 ```
 
@@ -108,20 +108,24 @@ Status. The FPGA and DUT UARTs are the same wiring the PC used — just sourced 
 
 - **Add** the ESP32-S3-WROOM-1 module: powered from `+3V3`, EN + IO0 boot circuits (pull-ups
   + reset/boot buttons), a status LED, and a USB-C for programming/power (native USB).
-- **UART to FPGA:** ESP32 drives the existing `HOST_TXD`/`HOST_RXD` control nets — so the
-  **FT2232's channel B is freed** (left as no-connect); FT2232 keeps JTAG for FPGA dev.
-- **UART to DUT:** two ESP32 GPIOs to a 3-pin header (TX/RX/GND) — the standalone link that
-  replaces the PC↔DUT USB.
-- Everything else (FPGA, level shifters, CAN, power tree) is **unchanged**.
+- **UART to FPGA:** the ESP32 drives the `HOST_TXD`/`HOST_RXD` control nets. **FT2232 channel B
+  stays connected** on its own FPGA pins (43/44). The FPGA ANDs the two receive lines
+  (`rtl/hardfuzz_v1_top.v`), so only one host may send at a time.
+- **UART to DUT:** two ESP32 GPIOs, through the `VREF`-level buffers, to the 4-pin header J7
+  (TX, RX, GND, VREF). This link replaces the PC↔DUT USB. It works only when the target supplies
+  `VREF` and the FPGA is configured.
+- The FPGA (iCE40HX4K), the level shifters (SN74LVC8T245/1T45, BSS138) and the power tree
+  (+1V2, then +3V3) all **changed** from the first v1 design (Artix-7,
+  TXS0108E). The CAN transceiver is the same.
 
 The ESP32 block is added as its own schematic sheet (`gen/esp32_sheet.py`) in the same
 code-generated KiCad project.
 
 ## 8. Power & app
 
-- **Power:** USB-C (5 V) or battery; ESP32 + FPGA on 5 V is a comfortable budget. USB-C on
-  the ESP side becomes the product port (charge + firmware update); no data-USB to a PC
-  needed at runtime.
+- **Power:** USB-C (5 V), from a charger or a power bank. The board has no battery input.
+  ESP32 + FPGA on 5 V is a comfortable budget. USB-C on the ESP side becomes the product port
+  (power + firmware update); no data-USB to a PC needed at runtime.
 - **App:** a BLE client — Flutter or React Native for one codebase on iOS + Android. Screens:
   connect, pick/configure campaign, live run (progress + streaming results), report export.
 
@@ -129,10 +133,12 @@ code-generated KiCad project.
 
 **Design only** (this doc). Foundation that already exists and carries over: the FPGA RTL,
 `ctrl_regs`, the DUT run-command firmware, and the **header-only C++17 engine** (the thing
-that makes the ESP32 port cheap). To build v2: add the ESP32 to the board (schematic sheet —
-done in the KiCad project), write the two UART transports + BLE service on ESP-IDF, and the
-phone app. The v1 board + host flow keeps working throughout — v2 is an additive path.
+that makes the ESP32 port cheap). The ESP32 is on the rev B board, the firmware scaffold is in
+`firmware/esp32/` and the phone app is in `app/`. The FPGA board top level is
+`rtl/hardfuzz_v1_top.v` (built and simulated). Still open: its first run and the BLE bring-up on
+hardware. The v1 board + host flow keeps working throughout — v2 is an
+additive path.
 
 **The ordered path from repo to a working unit is in
-[HardFuzz_v2_BringUp.md](HardFuzz_v2_BringUp.md)** — PCB routing → assembly → power → FPGA
-bitstream → ESP32 firmware → app → integration, with the hard steps and risks flagged.
+[HardFuzz_v2_BringUp.md](HardFuzz_v2_BringUp.md)** — PCB check and fab files → assembly → power →
+FPGA bitstream → ESP32 firmware → app → integration, with the hard steps and risks flagged.

@@ -1,5 +1,9 @@
 # HardFuzz — clean-plane re-route: procedure, state, and finish list
 
+> **Obsolete.** This is about the previous layout. `hardfuzz_v1_cleanplane.kicad_pcb` is not in the
+> repo, and `hardfuzz_v1.kicad_pcb` is now the rev B board with unbroken planes. See
+> [gen/README.md](../hardware/hardfuzz_v1/gen/README.md).
+
 This documents the **v2 layout fix**: re-routing so the inner layers are true GND/+3V3
 planes (not signal layers). It's a real, bounded layout project — mostly automated here,
 with a short skilled-fanout tail that remains.

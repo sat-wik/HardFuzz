@@ -1,5 +1,8 @@
 # HardFuzz v1 — KiCad parts readiness
 
+> **Obsolete.** This lists the parts of the old Artix-7 / TXS0108E design. The current parts are
+> in [hardfuzz_v1/gen/](hardfuzz_v1/gen/) (`*_sheet.py`) and [bom.csv](bom.csv).
+
 Every BOM line sorted by whether its symbol + footprint already ship with KiCad 8 or need
 to be grabbed/drawn first. Do the small "needs work" list *before* opening the schematic —
 then capture is pure wiring.

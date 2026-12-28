@@ -2,17 +2,20 @@
 """HardFuzz v1 — assemble the blocks into a HIERARCHICAL project.
 
 Each block is its own readable sub-sheet (one page per subsystem); a root sheet
-(board.kicad_sch) instantiates all five. Cross-sheet signals are emitted as
+(hardfuzz_v1.kicad_sch) instantiates them. Cross-sheet signals are emitted as
 global labels (so they connect by name across the hierarchy) while block-internal
 nets stay local; power rails are global via power symbols. This is how FPGA boards
 are normally organised — far more legible than one flat page.
 
-Run: python3 gen/build_board.py  -> ../board.kicad_sch + ../<block>.kicad_sch
+Run: python3 gen/build_board.py  -> ../hardfuzz_v1.kicad_sch + ../<block>.kicad_sch
+     + ../../../constraints/hardfuzz_v1.pcf + ../../bom.csv. The sheets cannot be written one at a time:
+     which nets cross sheets is only known with all of them loaded.
 """
 import sys, os
 from collections import Counter
 sys.path.insert(0, os.path.dirname(__file__))
 from kigen import Schematic, uid
+import parts
 import fpga_sheet, power_sheet, can_sheet, levelshift_sheet, usb_sheet, esp32_sheet
 
 HERE = os.path.join(os.path.dirname(__file__), "..")
@@ -26,10 +29,6 @@ BLOCKS = [
     ("ESP32",       "esp32.kicad_sch",      esp32_sheet.populate,      "A3"),
 ]
 RAILS = {"+5V", "+3V3", "+1V2", "GND"}   # global already (power symbols)
-# rails needing a PWR_FLAG: regulator outputs (driven through the inductor, not a
-# power-output pin) + VREF (sourced externally). FT_1V8/FT_REF are driven by the
-# FT2232's own VREGOUT/REF outputs, so they must NOT get a flag (double-driver).
-FLAGS = ["+3V3", "+1V2", "VREF"]
 
 
 def _block_nets(fn):
@@ -79,10 +78,10 @@ def _root(root_uuid, sheet_uuids):
 
 
 def build():
-    root_uuid = uid()
-    sheet_uuids = [uid() for _ in BLOCKS]
+    root_uuid = uid("sheet:root")
+    sheet_uuids = [uid(f"sheet:{b[0]}") for b in BLOCKS]
     gnets = _global_nets()
-    total_conflicts = 0
+    total_conflicts, comps, bad = 0, [], []
     for i, (name, file, fn, paper) in enumerate(BLOCKS):
         s = Schematic(f"HardFuzz v1 - {name}", paper=paper)
         s.root_uuid = root_uuid
@@ -90,11 +89,12 @@ def build():
         s.page = str(i + 2)
         s.global_nets = gnets
         fn(s)
-        if name == "USB":                      # PWR_FLAGs live with the regulators/rails
-            for j, net in enumerate(FLAGS):
-                s.add("power:PWR_FLAG", f"#FLG{50+j}", "PWR_FLAG", 40 + j * 18, 250, {"1": net})
+        bad += parts.fill(s.comps); comps += s.comps
         s.autofit()                            # frame every sheet with a margin, size paper to fit
         total_conflicts += len(s.write(os.path.join(HERE, file)))
+    assert not bad, f"parts without an orderable number: {bad}"
+    parts.write_bom(comps, os.path.join(HERE, "..", "bom.csv"))
+    fpga_sheet.write_pcf(os.path.join(HERE, "..", "..", "constraints", "hardfuzz_v1.pcf"))
     with open(os.path.join(HERE, "hardfuzz_v1.kicad_sch"), "w") as f:
         f.write(_root(root_uuid, sheet_uuids))
     return gnets, total_conflicts

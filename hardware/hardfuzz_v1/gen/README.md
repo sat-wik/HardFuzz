@@ -1,15 +1,27 @@
-# kigen — HardFuzz v1 schematic generator
+# kigen — HardFuzz v1 board generator
 
 The v1 board is captured **as code**: [`kigen.py`](kigen.py) emits KiCad 10 `.kicad_sch`
-files, and each `*_sheet.py` defines one sheet's parts and nets. Regenerate + validate:
+files, each `*_sheet.py` defines one sheet's parts and nets, and two more scripts lay out and
+route the board. Tools used: KiCad 10.0.9, Freerouting 1.9.0 (needs Java).
+
+Run from `hardware/hardfuzz_v1/`:
 
 ```bash
 KCLI=/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
-python3 gen/power_sheet.py                       # -> ../power.kicad_sch
-$KCLI sch export netlist --format kicadxml -o /tmp/n.xml ../power.kicad_sch   # connectivity
-$KCLI sch export pdf -o ../power.pdf ../power.kicad_sch                        # visual
-$KCLI sch erc ../power.kicad_sch                                               # rules
+KPY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
+
+python3 gen/build_board.py                     # schematics, constraints/hardfuzz_v1.pcf, hardware/bom.csv
+$KCLI sch erc -o /tmp/erc.rpt hardfuzz_v1.kicad_sch                                 # rules
+$KCLI sch export netlist --format kicadxml -o /tmp/n.xml hardfuzz_v1.kicad_sch     # connectivity
+
+$KPY gen/board_layout.py                       # writes hardfuzz_v1.kicad_pcb from scratch
+$KPY gen/route_board.py /path/to/freerouting-1.9.0.jar        # autoroute and finish
+$KCLI pcb drc --refill-zones --schematic-parity -o /tmp/drc.rpt hardfuzz_v1.kicad_pcb
+python3 gen/export_fab.py                      # fabrication files -> build/fab/ (not in git)
 ```
+
+Always build all sheets together with `build_board.py`. Which nets cross sheets is only known
+with all of them loaded, so a sheet written alone would not connect to the others.
 
 ## How it works
 
@@ -39,56 +51,45 @@ placement/routing is left to eeschema; `kigen` guarantees the connections.
 
 ## Sheets
 
-Each `*_sheet.py` has `populate(s)` (adds its parts/nets to a shared schematic) and a
-standalone `build()`. `build_board.py` assembles them into a **hierarchical project**: one
-readable sub-sheet per subsystem (`power/can/levelshift/usb/fpga.kicad_sch`) plus a root
-`board.kicad_sch` that instantiates all five. Cross-sheet signals are emitted as **global
-labels** (connect by name across the hierarchy); block-internal nets stay local; rails are
-global via power symbols. One page per subsystem — far more legible than a flat sheet.
+Each `*_sheet.py` has `populate(s)`, which adds its parts and nets to a schematic.
+`build_board.py` assembles them into a **hierarchical project**: one readable sub-sheet per
+subsystem (`fpga/power/can/levelshift/usb/esp32.kicad_sch`) plus a root `hardfuzz_v1.kicad_sch`
+that instantiates all six. Cross-sheet signals are emitted as **global labels** (connect by name
+across the hierarchy); block-internal nets stay local; rails are global via power symbols.
 
-| Sheet | Contents | Status |
-|---|---|---|
-| `power_sheet.py` | 3 regulators (+3V3/+1V0/+1V8), feedback dividers, decoupling | ✅ netlist-verified |
-| `can_sheet.py` | SN65HVD230, split-120R term, screw terminal | ✅ netlist-verified |
-| `levelshift_sheet.py` | TXS0108E, I2C pull-ups, VREF sense+TVS, Qwiic + headers | ✅ netlist-verified |
-| `usb_sheet.py` | FT2232HQ, USB-C, USBLC6, VBUS TVS, 12 MHz xtal, QSPI flash | ✅ netlist-verified |
-| `fpga_sheet.py` | XC7A35T-**CSG324** (5 units), power/config/clock/bus auto-mapped, osc, PROG btn, DONE LED | ✅ netlist-verified |
-| `build_board.py` | hierarchical assembly (root + 5 sub-sheets) | ✅ 68 parts, 300 nets, cross-sheet nets join via global labels |
+| Script | Contents |
+|---|---|
+| `fpga_sheet.py` | iCE40HX4K-TQ144, 12 MHz oscillator, reset button, DONE / heartbeat / armed LEDs, PLL filters. Its `SIG` table is the single source for the FPGA pins |
+| `power_sheet.py` | two bucks from +5V: +1V2 (TLV62566) first, then +3V3 (TLV62569) enabled by its power-good; test points |
+| `can_sheet.py` | SN65HVD230, split 120R termination behind JP1, screw terminal |
+| `levelshift_sheet.py` | 2x SN74LVC8T245, SN74LVC1T45 (SPI MISO), BSS138 I2C shifters, VREF fuse / clamp / sense, Qwiic and the two 2x10 headers |
+| `usb_sheet.py` | FT2232HQ, 93LC56B descriptor EEPROM, USB-C, config flash, SN74CBTLV3125 switch between the two (drawn with the 74LVC125 symbol, same pinout) |
+| `esp32_sheet.py` | ESP32-S3-WROOM-1, its USB-C, reset and boot buttons, DUT UART header |
+| `build_board.py` | root + six sub-sheets: 182 parts, 270 nets. Also writes `constraints/hardfuzz_v1.pcf` and `hardware/bom.csv` |
+| `parts.py` | part numbers and makers for every part that is bought; the build stops if one is missing |
+| `sexp_parser.py` | KiCad file parser, copied from the kicad-happy project (MIT licence, notice in the file) |
 
-**Verified end-to-end:** loads in KiCad 10, renders, netlist connectivity confirmed across
-blocks (SPI↔FPGA↔level-shifter, JTAG↔FT2232, flash↔FPGA, VREF divider↔XADC, CAN↔FPGA), and
-reviewed with the **kicad-happy skill** — it detected every subsystem (regulators, level
-shifter, memory interface, crystals, clock, CAN, dividers, decoupling, ESD) at HIGH trust.
-The generator's `check()` catches accidental net shorts at build time (0 on the board).
+`check()` in `kigen.py` reports accidental net shorts at build time ("collisions", must be 0).
+ERC gives warnings but must give no errors.
 
-**Review state (kicad-happy skill):** 1 error — SS-001 sourcing gate (passives still need
-MPNs; the 16 ICs/connectors carry them) — plus benign info. Cleared during this pass:
-no-connect flags on all spare FPGA/IC pins (238 → 0 unconnected warnings), grid-snapped
-endpoints, VBUS TVS (UC-002), correct PG/PWR_FLAG typing, and the FT core rail renamed
-`VDDCORE_FT` so PP-001 reads it as an internal rail (info, not error).
+## PCB: `board_layout.py` and `route_board.py`
 
-**Left for eeschema + PCB:** passive MPNs (procurement), the optional FTDI EEPROM, and
-**routing** (GUI/autorouter). The generator guarantees the netlist.
+Both need KiCad's own Python, for `pcbnew`.
 
-## PCB — `kigen_pcb.py`
+1. **`board_layout.py`** exports the netlist from the schematic and writes
+   `../hardfuzz_v1.kicad_pcb` **from scratch, so hand edits to that file are lost**. It draws the
+   100 x 80 mm outline with five M3 holes, places every part from its `PLACE` table, adds the GND
+   (In1) and +3V3 (In2) planes, and lays the critical copper: USB pairs, bucks, core supply, PLL
+   filters, clock and plane vias.
+2. **`route_board.py`** marks In1/In2 as planes, runs Freerouting on the rest and imports the
+   result. If a net is still open it runs Freerouting again from that result, up to six times. Then
+   `finish_board.py` adds the ground pours, stitching vias, silkscreen, title block and stackup.
+   It refuses a board that is already finished; run `board_layout.py` first.
 
-`kigen_pcb.py` generates **`../hardfuzz_v1.kicad_pcb`**: it pulls the canonical netlist from
-the schematic, loads each part's stock `.kicad_mod`, shelf-packs every footprint (origin
-offset from bbox so courtyards don't overlap), injects `(net N "name")` into each pad, and
-adds a board outline + 2-layer stackup (switch to 4-layer in Board Setup). All footprints
-resolve to real KiCad libraries — including the **BGA-324** FPGA and the **QFN-64** FT2232.
+If `route_board.py` is interrupted, or stops because a net is still open, the board file is left routed but
+without pours and silkscreen. A finished board reads "HardFuzz v1 rev B" on the top silkscreen. If
+yours does not, fix the reported error and run both steps again. DRC must then give 0 errors and 0
+unconnected items; warnings about silkscreen over the board edge are expected.
 
-```bash
-python3 gen/build_board.py     # schematic first (netlist source)
-python3 gen/kigen_pcb.py       # -> ../hardfuzz_v1.kicad_pcb
-$KCLI pcb drc hardfuzz_v1.kicad_pcb            # 317 unconnected = unrouted (expected)
-$KCLI pcb render --side top -o /tmp/pcb.png hardfuzz_v1.kicad_pcb
-```
-
-**State:** loads in pcbnew, 68 footprints placed (non-overlapping), 302 nets on the right
-pads, board outline present. The 317 "unconnected" are the **unrouted nets** — this is the
-*imported-from-schematic, auto-placed, unrouted* board. Remaining ~29 DRC items are internal
-USB-C fine-pitch clearance (needs a net-class rule) + one silk overlap. **Routing and final
-placement are interactive** (pcbnew / an external autorouter) — the generator sets it up;
-it does not draw copper. The project opens as `hardfuzz_v1.kicad_pro` (schematic + PCB
-linked, matching base names).
+`kigen_pcb.py`, `pcb_layout.py` and `place_board.py` are superseded and refuse to run, because
+they would overwrite the routed board.

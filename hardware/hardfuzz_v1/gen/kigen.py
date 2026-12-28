@@ -2,7 +2,7 @@
 """kigen — a tiny KiCad 10 schematic generator for the HardFuzz v1 board.
 
 The board is defined as code (see sheets/*.py); this emits a valid `.kicad_sch`
-(format 20250114) that opens in eeschema and passes ERC. Approach:
+(format 20260306) that opens in eeschema and passes ERC. Approach:
 
   * pull each library symbol's *raw text* from KiCad's stock .kicad_sym files so
     quoting/formatting is authoritative (no re-serialization guesswork),
@@ -17,8 +17,7 @@ Aesthetic routing is left to eeschema; correctness is what we generate.
 import os, re, sys, uuid, math
 
 SYMDIR = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols"
-SKILL = "/Users/satwikpattanaik/.claude/plugins/marketplaces/kicad-happy/skills/kicad/scripts"
-sys.path.insert(0, SKILL)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sexp_parser as S
 
 
@@ -146,13 +145,23 @@ class LibCache:
         return pb.get(0, []) + pb.get(unit, [])
 
 
-def uid():
-    return str(uuid.uuid4())
+_NS = uuid.UUID("6f1d3c1e-0000-4000-8000-48617264467a")
+_seq = 0
+
+
+def uid(key=None):
+    """Deterministic ids: the same design regenerates byte-for-byte, and a symbol keeps
+    its uuid across regenerations, which is what links it to its footprint on the board."""
+    global _seq
+    if key is None:
+        _seq += 1
+        key = f"#{_seq}"
+    return str(uuid.uuid5(_NS, key))
 
 
 class Comp:
     def __init__(self, lib_id, ref, value, x, y, nets, footprint="", rot=0, unit=1,
-                 stub=True, nc_unused=False, mpn=""):
+                 stub=True, nc_unused=False, mpn="", dnp=False):
         self.lib_id, self.ref, self.value = lib_id, ref, value
         self.x, self.y, self.rot = float(x), float(y), rot
         self.nets = nets            # {pin_number: net_name}
@@ -161,7 +170,11 @@ class Comp:
         self.stub = stub
         self.nc_unused = nc_unused  # place no-connect flags on pins with no net
         self.mpn = mpn
-        self.uuid = uid()
+        self.maker = ""
+        # test pads and solder jumpers are copper, not parts
+        self.in_bom = not footprint.startswith(("TestPoint:TestPoint_Pad", "Jumper:SolderJumper"))
+        self.dnp = dnp              # footprint fitted on the board, part left off the BOM
+        self.uuid = uid(f"sym:{ref}:{unit}")
 
     def pin_xy(self, px, py):
         # rotation 0 only: schematic Y is inverted vs symbol library
@@ -219,9 +232,9 @@ class Schematic:
         L(f'\t\t(at {c.x:.2f} {c.y:.2f} {c.rot})')
         L(f'\t\t(unit {c.unit})')
         L(f'\t\t(exclude_from_sim no)')
-        L(f'\t\t(in_bom yes)')
+        L(f'\t\t(in_bom {"yes" if c.in_bom else "no"})')
         L(f'\t\t(on_board yes)')
-        L(f'\t\t(dnp no)')
+        L(f'\t\t(dnp {"yes" if c.dnp else "no"})')
         L(f'\t\t(uuid "{c.uuid}")')
         L(f'\t\t(property "Reference" "{c.ref}" (at {c.x+2.54:.2f} {c.y-1.27:.2f} 0)')
         L(f'\t\t\t(effects (font (size 1.27 1.27)) (justify left)))')
@@ -231,8 +244,9 @@ class Schematic:
         L(f'\t\t(property "Footprint" "{fp}" (at {c.x:.2f} {c.y:.2f} 0)')
         L(f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes)))')
         if c.mpn:
-            L(f'\t\t(property "MPN" "{c.mpn}" (at {c.x:.2f} {c.y:.2f} 0)')
-            L(f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes)))')
+            for field, text in (("MPN", c.mpn), ("Manufacturer", c.maker)):
+                L(f'\t\t(property "{field}" "{text}" (at {c.x:.2f} {c.y:.2f} 0)')
+                L(f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes)))')
         # pin uuids
         for (num, px, py, ang) in self.lib.pins(c.lib_id, c.unit):
             L(f'\t\t(pin "{num}" (uuid "{uid()}"))')
@@ -361,7 +375,9 @@ class Schematic:
             return
         minx = min(p[0] for p in pts); maxx = max(p[0] for p in pts)
         miny = min(p[1] for p in pts); maxy = max(p[1] for p in pts)
-        dx, dy = margin - minx, margin - miny
+        # shift by whole grid steps, or every pin lands off-grid and ERC flags it
+        dx = math.ceil((margin - minx) / self.GRID) * self.GRID
+        dy = math.ceil((margin - miny) / self.GRID) * self.GRID
         for c in self.comps:
             c.x += dx; c.y += dy
         w = (maxx - minx) + 2 * margin

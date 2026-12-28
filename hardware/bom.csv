@@ -1,33 +1,63 @@
-ref,qty,part,value,package,function,unit_usd_100,notes
-U1,1,XC7A35T-1CSG324C,,BGA-324,FPGA fault-injection engine,19.00,0.8mm pitch; stock KiCad symbol (see design sec.10.2)
-U2,1,FT2232HQ-REEL,,QFN-64,USB2.0 dual bridge: JTAG config + host UART,5.00,ch A=JTAG ch B=UART
-U3,1,N25Q032A13ESF40,32Mb,SOIC-8,QSPI configuration flash,0.55,holds preloaded multi-protocol bitstream
-U4,1,SN65HVD230DR,,SOIC-8,CAN transceiver (3V3),1.20,logic side 3V3 direct to FPGA
-U5,1,TXS0108EPWR,,TSSOP-20,8-bit auto-dir level shifter (bus I/O),0.75,VCCA=3V3 VCCB=VREF; needs VCCA<=VCCB so VREF 3.3-5V
-U5b,4,74LVC1T45,,SOT-363,directional shifter for SPI lines (DNP),0.12,DNP high-speed-SPI option (see design sec.10.1)
-D4,1,TVS 5.5V,,SOD-923,VREF overvoltage clamp,0.10,protects TXS0108E VCCB at 5V targets
-U6,1,AP63203WU-7,,TSOT-23-6,5V->3V3 buck 2A,0.45,main logic rail
-U7,1,TLV62569DBVR,,SOT-23-5,3V3->1V0 buck 2A,0.55,VCCINT/VCCBRAM
-U8,1,AP2112K-1.8TRG1,,SOT-23-5,3V3->1V8 LDO,0.20,VCCAUX/VCCADC
-U9,1,93LC56BT-I/OT,,SOT-23-6,FT2232H USB descriptor EEPROM,0.15,stores HardFuzz VID/PID + serial
-Y1,1,12MHz MEMS osc,12MHz,SMD-2016,FPGA reference clock,0.40,ASE/SiT series
-Y2,1,12MHz crystal,12MHz,SMD-3225,FT2232H clock,0.20,required by FT2232H
-J1,1,USB-C receptacle,,SMD,host link (power + USB2),0.60,GCT USB4085 or equiv
-J2,1,JST-SH 4-pin,,SMD,Qwiic/STEMMA I2C connector,0.25,GND/VREF/SDA/SCL
-J3,1,3.5mm screw terminal 3-pos,,THT,CAN CANH/CANL/GND,0.45,
-J4,1,2x5 header keyed,,THT,SPI/UART IN+OUT keyed,0.30,inline interposer
-J5,1,2x10 header,,THT,bus breakout + VREF/GND/TRIG,0.35,
-J6,1,2x7 header,,THT,external JTAG (optional),0.25,DNP option
-D1,1,USBLC6-2SC6,,SOT-23-6,USB D+/D- ESD protection,0.20,
-D2,3,LED 0603,,0603,power-good / DONE / activity,0.05,3x
-D3,1,RGB LED,,PLCC-4,status RGB,0.15,reuse current top's RGB
-SW1,1,tact switch,,SMD,reset / PROGRAM_B,0.10,
-L1,2,inductor 2.2uH,2.2uH,SMD,buck inductors,0.15,for U6/U7
-C_bulk,6,cap 47uF,47uF,0805,bulk decoupling,0.06,rails + VCCINT
-C_dec,40,cap 100nF,100nF,0402,per-pin decoupling,0.01,VCCINT/AUX/O + ICs
-C_med,12,cap 4.7uF,4.7uF,0603,rail/bank decoupling,0.03,
-R_pull,10,res 4.7k,4.7k,0402,JTAG/config/I2C pull-ups,0.01,
-R_cc,2,res 5.1k,5.1k,0402,USB-C CC (sink),0.01,
-R_term,2,res 60R,60R,0603,CAN split termination,0.02,jumper-selected 120R
-R_misc,15,res assorted,,0402,series/dividers/LED,0.01,incl VREF sense divider
-misc,1,PCB 4-layer 60x40mm,,,fab + assembly amortized,4.00,100-unit run est.
+refs,qty,value,footprint,manufacturer,mpn,fit,notes
+C1 C2,2,4.7uF,C_0805_2012Metric,Samsung,CL21A475KAQNNNE,,
+C3 C4 C5 C6 C60,5,22uF,C_0805_2012Metric,Murata,GRM21BR61A226ME51L,,
+C9 C10 C20 C30 C31 C33 C34 C35 C36 C37 C41 C43 C48 C50 C51 C52 C53 C54 C61 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C87 C88 C89 C90 C91 C92 C93 C95 C97 C98 C99 C100 C101,44,100nF,C_0402_1005Metric,Murata,GRM155R71H104KE14D,,
+C21,1,4.7nF,C_0402_1005Metric,Murata,GRM155R71H472KA01D,,
+C32 C47 C63,3,1uF,C_0603_1608Metric,Samsung,CL10B105KA8NNNC,,
+C40,1,10uF,C_0805_2012Metric,Murata,GRM21BR61C106KE15L,,
+C42 C82 C83 C84 C85 C86 C94 C96,8,4.7uF,C_0603_1608Metric,Murata,GRM188R61E475KE11D,,
+C45 C46,2,27pF,C_0402_1005Metric,Murata,GRM1555C1H270JA01D,,
+C49 C62,2,1uF,C_0402_1005Metric,Murata,GRM155R61E105KA12D,,
+D1,1,PWR,LED_0603_1608Metric,Lite-On,LTST-C190KGKT,,
+D20 D31 D32,3,SMAJ5.0A,D_SMA,Littelfuse,SMAJ5.0A,,"Unidirectional: SMAJ5.0A, not SMAJ5.0CA"
+D21 D22,2,TPD2E2U06,SOT-323_SC-70,Texas Instruments,TPD2E2U06DCKR,,Do not accept the TPD2E2U06DCKR-TP from another maker unchecked
+D30 D35,2,USBLC6-2SC6,SOT-23-6,STMicroelectronics,USBLC6-2SC6,,
+D33 D34,2,B240A,D_SMA,Diodes Incorporated,B240A-13-F,,
+D40,1,DONE,LED_0603_1608Metric,Lite-On,LTW-C193TS5,,
+D42,1,HB,LED_0603_1608Metric,Lite-On,LTST-C190KSKT,,
+D43,1,ARM,LED_0603_1608Metric,Lite-On,LTST-C190KRKT,,
+D50,1,BLE,LED_0603_1608Metric,Lite-On,LTST-C193TBKT-5A,,
+F1,1,120mA,Fuse_1206_3216Metric,Bourns,MF-NSMF012/48X-2,,"Reflow or hot air only, no iron. MF-NSMF012-2 also fits (older version)"
+FB1 FB2,2,600R@100MHz,L_0603_1608Metric,Murata,BLM18KG601SN1D,,
+J1 J6,2,USB-C,USB_C_Receptacle_GCT_USB4085,GCT,USB4085-GF-A,,
+J2,1,Qwiic,JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal,JST,SM04B-SRSS-TB(LF)(SN),,
+J3,1,BUS,PinHeader_2x10_P2.54mm_Vertical,Harwin,M20-9981046,,
+J4,1,SPI/UART,IDC-Header_2x10_P2.54mm_Vertical,Sullins,SBH11-PBPC-D10-ST-BK,,Catalogue drawing shows only the 20-way length: check the body fits before soldering
+J5,1,CAN,"TerminalBlock_Phoenix_MPT-0,5-3-2.54_1x03_P2.54mm_Horizontal",Phoenix Contact,1725669,,
+J7,1,DUT,PinHeader_1x04_P2.54mm_Vertical,Harwin,M20-9990446,,
+J8,1,CONFIG,PinHeader_1x08_P2.54mm_Vertical,Harwin,M20-9990846,do not fit,
+JP1,1,TERM,PinHeader_2x02_P2.54mm_Vertical,Harwin,M20-9980246,,
+L1 L2,2,2.2uH,L_Coilcraft_XAL4020-XXX,Coilcraft,XAL4020-222MEC,,
+Q1 Q2 Q40,3,BSS138,SOT-23,onsemi,BSS138,,
+R1 R3 R4 R5 R34,5,100k 1%,R_0402_1005Metric,Yageo,RC0402FR-07100KL,,
+R2,1,22.6k 1%,R_0402_1005Metric,Vishay Dale,CRCW040222K6FKED,,RC0402FR-0722K6L is an alternate
+R6 R53 R56 R57 R79,5,330,R_0402_1005Metric,Yageo,RC0402FR-07330RL,,
+R7,1,0.22R,R_1206_3216Metric,Panasonic,ERJ-8BQFR22V,,
+R20 R30 R37 R43 R44 R50 R60 R61 R68 R69 R81 R83,12,10k,R_0402_1005Metric,Yageo,RC0402FR-0710KL,,
+R21 R22,2,60.4R 1%,R_0805_2012Metric,Panasonic,ERJ-P06F60R4V,,"Survives a 5 V fault on the CAN bus, not a 12 V one"
+R31 R32 R35 R36 R40 R49 R59 R78 R82,9,4.7k,R_0402_1005Metric,Yageo,RC0402FR-074K7L,,
+R33,1,300k 1%,R_0402_1005Metric,Yageo,RC0402FR-07300KL,,
+R39 R80,2,2.2k,R_0402_1005Metric,Yageo,RC0402FR-072K2L,,
+R41 R42 R63 R64,4,5.1k,R_0402_1005Metric,Yageo,RC0402FR-075K1L,,
+R45,1,7.5k,R_0402_1005Metric,Yageo,RC0402FR-077K5L,,
+R46,1,12k 1%,R_0402_1005Metric,Yageo,RC0402FR-0712KL,,
+R47,1,470,R_0402_1005Metric,Yageo,RC0402FR-07470RL,,
+R48 R52,2,1k,R_0402_1005Metric,Yageo,RC0402FR-071KL,,
+R54 R55 R62,3,100R,R_0402_1005Metric,Yageo,RC0402FR-07100RL,,
+RN1 RN2 RN3 RN4,4,100R,R_Array_Convex_4x0603,Bourns,CAY16-1000F4LF,,
+RN5 RN6 RN7 RN8,4,100k,R_Array_Convex_4x0603,Bourns,CAY16-1003F4LF,,
+SW1 SW2 SW3,3,RESET,SW_SPST_CK_RS282G05A3,C&K,RS-282G05A3-SM RT,,
+U1,1,ICE40HX4K-TQ144,TQFP-144_20x20mm_P0.5mm,Lattice,ICE40HX4K-TQ144,,Tight supply and long lead times: buy before ordering boards
+U2,1,FT2232HQ,QFN-64-1EP_9x9mm_P0.5mm_EP4.35x4.35mm,FTDI,FT2232HQ-REEL,,"QFN (Q suffix), not the LQFP FT2232HL. Tight supply: buy before ordering boards"
+U3,1,MX25L3233F,SOIC-8_5.3x5.3mm_P1.27mm,Macronix,MX25L3233FM2I-08G,,M2 suffix = 200 mil body; the 150 mil M1 part does not fit
+U6,1,TLV62569,SOT-23-5,Texas Instruments,TLV62569DBVR,,Same package as U7 but a different pinout: do not swap
+U7,1,TLV62566,SOT-23-5,Texas Instruments,TLV62566DBVR,,Same package as U6 but a different pinout: do not swap
+U9,1,SN65HVD230,SOIC-8_3.9x4.9mm_P1.27mm,Texas Instruments,SN65HVD230DR,,
+U10 U13,2,SN74LVC8T245,TSSOP-24_4.4x7.8mm_P0.65mm,Texas Instruments,SN74LVC8T245PWR,,
+U12,1,ESP32-S3-WROOM-1,ESP32-S3-WROOM-1,Espressif,ESP32-S3-WROOM-1-N8,,
+U14,1,SN74CBTLV3125,TSSOP-14_4.4x5mm_P0.65mm,Texas Instruments,SN74CBTLV3125PWR,,
+U15,1,93LC56B,SOT-23-6,Microchip,93LC56BT-I/OT,,
+U16,1,SN74LVC1T45,SOT-23-6,Texas Instruments,SN74LVC1T45DBVR,,
+Y1,1,12MHz,Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm,Abracon,ASE-12.000MHZ-LC-T,,
+Y2,1,12MHz,Crystal_SMD_3225-4Pin_3.2x2.5mm,Abracon,ABM8-12.000MHZ-B2-T,,"About 70 ppm worst case; FTDI asks for 30, USB itself allows 500"
+(for JP1),2,jumper shunt,2.54 mm 2-way,Sullins,QPC02SXGN-RC,supply loose,Fit only when the board ends the CAN bus. Width not confirmed: two must sit side by side

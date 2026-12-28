@@ -207,6 +207,7 @@ def holes_pass():
 # Each pass runs in its own process (pcbnew LoadBoard works once per process, and
 # zone/footprint ops after SetCopperLayerCount segfault in-session) — so we chain them.
 if __name__ == "__main__":
+    raise SystemExit("superseded by board_layout.py + route_board.py; this would overwrite the routed board")
     chain = {"--zones": zones_pass, "--fill": fill_pass, "--holes": holes_pass}
     nxt = {None: "--zones", "--zones": "--fill", "--fill": "--holes", "--holes": None}
     flag = next((a for a in sys.argv[1:] if a in chain), None)

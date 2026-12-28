@@ -24,14 +24,14 @@ controller under test is an STM32, PIC, ESP32, or an automotive Renesas part —
 
 | Block | Purpose |
 |---|---|
-| **FPGA** (Xilinx Artix-7 XC7A35T) | real-time fault-injection engine — fast/precise enough to hit an exact bit at an exact microsecond on a live bus |
+| **FPGA** (Lattice iCE40HX4K) | real-time fault-injection engine — fast/precise enough to hit an exact bit at an exact microsecond on a live bus |
 | **USB-C** (FTDI bridge) | single cable to the host: control, campaigns, firmware updates |
 | **CAN transceiver** (SN65HVD230) | onboard, so CAN is just two screw terminals to the bus |
-| **Level shifters** (TXS0108E) + `VREF` sense | adapt every bus line to the target's logic level (3.3 / 5 V on v1; 1.8 V a later rev — see [schematic §10.3](../hardware/schematic_design.md)) |
+| **Level shifters** (SN74LVC8T245/1T45, BSS138 for I2C) + `VREF` sense | adapt every bus line to the target's logic level (3.3 to 5 V on v1; 1.8 V is not supported) |
 | **Bus monitor** | passive capture that logs traffic and marks the injected fault — closes the loop without a separate logic analyzer |
 | **Pre-programmed flash** | ships with the multi-protocol bitstream loaded — no FPGA toolchain, ever |
 
-Form factor: ~60 × 40 mm PCB, stackable headers, USB-C on one edge.
+Form factor: 100 × 80 mm PCB, no stackable headers, both USB-C ports on one edge.
 
 ---
 
@@ -60,7 +60,8 @@ Push-pull and dedicated, so tap-and-override would make drivers fight. Two optio
 | UART | inline interposer | keyed IN/OUT header |
 
 Always: tie **`VREF`** to the target's logic rail (auto level-shifting) and share **`GND`**.
-A **`TRIG`** pin drives a scope and accepts a DUT GPIO to sync injection to firmware state.
+The **`TRIG_OUT`** pin drives a scope. **`TRIG_IN`** accepts a DUT GPIO to sync injection to
+firmware state.
 
 ---
 
