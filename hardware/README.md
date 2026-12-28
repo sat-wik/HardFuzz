@@ -37,8 +37,8 @@ layers (signal / GND / +3V3 / signal), placed and routed by script. Before order
 as described in [the bring-up checklist](../docs/HardFuzz_v2_BringUp.md): it must give 0 errors
 and 0 unconnected items. Warnings about silkscreen over the board edge are expected.
 
-The FPGA top level for this pinout is [rtl/hardfuzz_v1_top.v](../rtl/hardfuzz_v1_top.v). It passes
-simulation, but it has not been built for the iCE40 or run on a board.
+The FPGA top level for this pinout is [rtl/hardfuzz_v1_top.v](../rtl/hardfuzz_v1_top.v). It fits
+the FPGA, meets 12 MHz with every pin as routed, and passes simulation. It has not run on a board.
 
 ## Changing the design
 
