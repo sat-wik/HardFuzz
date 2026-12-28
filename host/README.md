@@ -16,7 +16,8 @@ FT232H or on-FPGA soft CPU needed).
   python3 arm.py --port /dev/tty.usbserial-XXXX status     # frame_idx, inj/stretch count
   python3 arm.py --port /dev/tty.usbserial-XXXX disarm
   ```
-  Add `can --bit 40 --width 1` for the CAN corruptor. Find the port with
+  Add `can --bit 40 --width 1` for the CAN corruptor. Every arm command disarms first, so a
+  switch from one fault to another never runs with mixed settings. Find the port with
   `ls /dev/tty.usbserial-*` (macOS). All three injectors share `ctrl_regs`, so the
   subcommands just write the same registers with the right meaning per top.
 
@@ -58,6 +59,17 @@ Live mode exits nonzero if any scenario fails (CI-friendly).
 Campaign JSON (`campaigns/example.json`): each fault takes role-named params —
 SPI `frame`/`bit`, I2C `byte`/`stretch_cycles`, CAN `bit`/`width` — plus `expect`
 (`detected`|`tolerated`) and a `requirement` tag for traceability.
+
+If the DUT answers `RESULT E`, or not at all, the test itself did not work (dead bus, loose wire,
+missing transceiver). The scenario then fails whatever it expected, and the report says
+"test did not run" with the reason. It counts neither as "detected" nor as "tolerated".
+
+CAN campaigns aim at single bits of the frame that `main_multi.c` sends:
+`campaigns/can.json` has 12 scenarios, one or two per part of the frame, and `can_sweep.json`
+covers every start bit with widths 1 and 6, except the last end-of-frame bit, where the receiver
+has already accepted the frame. `python3 campaigns/gen_can_sweep.py --bits` lists the
+bits. After a change to the frame in `firmware/src/can.h`, change the generator too and write
+`can_sweep.json` again; `make` checks that they agree.
 
 **Status:** library + CLI built and self-tested against mocks (`make`). Live mode is
 implemented end to end — it needs the STM32 **run-command firmware** (send `'R'` → the

@@ -20,7 +20,7 @@ as the device under test. Injector BOM ≈ $40.
 |---|---|
 | **SPI bit-flip** injection (target frame + bit) | ✅ on hardware |
 | **I2C clock-stretch** injection (target byte + duration) | ✅ on hardware — 36-scenario sweep passes |
-| **CAN frame corruption** (bad CRC / stuff / form error) | ✅ in simulation — needs a transceiver on hardware |
+| **CAN frame corruption** (bit / stuff / form error, lost arbitration) | ✅ in simulation, with STM32 firmware and a campaign — needs the custom board |
 | **`hardfuzz` campaign engine** — JSON campaigns, coverage-guided scheduling, live serial execution, JSON/CSV/HTML reports with IEC 61508 traceability | ✅ built + tested |
 
 Every RTL core self-checks in simulation (`make sim`); the C++ host layer has its own
@@ -154,8 +154,10 @@ separate bitstream (`make bit TOP=i2c_inject_top`).
 `can_inject_top` corrupts CAN frames without being the transmitter, exploiting the
 bus's wired-AND rule: a dominant bit always wins. `frame_corrupt` watches the bus
 (RXD from a transceiver), tracks the bit index from Start-Of-Frame, and on a host-armed
-bit forces the bus dominant for `width` bits. Aim decides the fault: a data/CRC bit →
-bad CRC; ≥6 forced bits → bit-stuffing violation; a bit in the EOF → form error.
+bit forces the bus dominant for `width` bits. Aim decides the fault: a recessive ID bit → the
+sender loses arbitration; a recessive data or CRC bit → bit error; a delimiter or EOF bit →
+form error. A bit that is dominant anyway changes nothing. The sender compares every bit with
+the bus, so it stops the frame at once and the receiver normally sees a stuff error, not a bad CRC.
 
 | Access | Addr | Meaning |
 |---|---|---|
@@ -166,10 +168,18 @@ bad CRC; ≥6 forced bits → bit-stuffing violation; a bit in the EOF → form 
 | R | 0x80/0x81 | `corrupt_count` lo/hi |
 | R | 0x82/0x83 | `frame_count` lo/hi |
 
-Arm with `arm.py … can --bit 20 --width 1`. `tb_can_inject` proves it in sim (targeted
+Arm with `arm.py … can --bit 19 --width 1` (bit 19 is recessive in the frame that
+`main_multi.c` sends; bit 20 is dominant, so forcing it does nothing). `tb_can_inject` proves it in sim (targeted
 bits forced dominant, untargeted bits untouched, `corrupt_count` correct).
-**SIM-ONLY** — hardware needs an SN65HVD230 transceiver on `can_txd`/`can_rxd` (shares
-Pmod JA7/JA8) plus STM32 bxCAN firmware; neither exists yet.
+**Not run on hardware yet.** The custom board has the transceiver. The target side is in
+`firmware/src/can.h` (part of `main_multi.c`), with the wiring in
+[firmware/README.md](firmware/README.md) and the campaigns `host/campaigns/can.json` and
+`can_sweep.json`. `make sim-can-sweep` plays every fault against two simulated CAN nodes and
+checks the verdicts these campaigns expect.
+
+**Known limit:** on a bus with back-to-back frames the injector usually misses the start of the
+next frame and then hits the wrong bit. It needs one idle bit more than CAN's minimum gap. The
+test firmware sends single frames, so it is not affected.
 
 ## Status
 
@@ -198,16 +208,16 @@ selects protocol) + `main_multi.c` (one firmware, `S`/`I`/`R` commands) let a si
 each fault swaps the active protocol on both sides. Proven end to end with
 `host/campaigns/multi.json` (7/7 pass).
 
-**Verified in sim (not yet on hardware):** `frame_corrupt`, `can_inject_top` — needs an
-SN65HVD230 transceiver to run on hardware.
+**Verified in sim (not yet on hardware):** `frame_corrupt`, `can_inject_top`, and the CAN part of
+`main_multi.c` — needs the custom board and two SN65HVD230 modules on the target side.
 
 **Month 3 C++ campaign layer (`host/`) — built + self-tested:** header-only C++17
 (`FaultCampaign`, `CoverageTracker`, coverage-guided `Scheduler`, `RegClient`,
 JSON/CSV reports with IEC 61508 traceability) + the `hardfuzz` CLI, with **live mode**:
 it arms the FPGA over the Cmod UART and drives the STM32 run-command firmware (send
 `'R'` → `RESULT` line) for real pass/fail verdicts. Verified against a mock transport
-(`make -C host`, 18 checks); the run-command firmware is in `main.c`/`main_i2c.c`.
+(`make -C host`); the run-command firmware is in `main.c`/`main_i2c.c`.
 
 **Next:** validate live `hardfuzz run` on the boards (dry run + serial parsing are
-tested; the end-to-end serial path needs a hardware pass); CAN hardware bring-up when
-the SN65HVD230s arrive; HTML report + coverage heatmap. `trig_out` is ready for a scope.
+tested; the end-to-end serial path needs a hardware pass); CAN hardware bring-up on the
+custom board; HTML report + coverage heatmap. `trig_out` is ready for a scope.

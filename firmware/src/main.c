@@ -21,8 +21,10 @@
 #include <stdint.h>
 
 // ---- minimal register map (STM32F446) -----------------------------------
+#ifndef REG                               // test/test_targets.c brings its own
 #define REG(a) (*(volatile uint32_t *)(a))
 #define REG8(a) (*(volatile uint8_t *)(a))
+#endif
 
 #define RCC_AHB1ENR REG(0x40023830)
 #define RCC_APB1ENR REG(0x40023840)
@@ -127,7 +129,7 @@ static void spi1_init(void) {
 
 static void run_campaign(void) {
     uint8_t sent[NF], recv[NF];
-    int i, fails = 0, flips = 0;
+    int i, flips = 0;                  // wrong bits in all frames
 
     for (i = 0; i < NF; i++) sent[i] = (uint8_t)(0xA0 + i);
 
@@ -150,22 +152,21 @@ static void run_campaign(void) {
         } else {
             int b;
             uputs("FLIP bit");
-            for (b = 0; b < 8; b++) if (diff & (1u << b)) { uputc(' '); udec(b); }
+            for (b = 0; b < 8; b++) if (diff & (1u << b)) { uputc(' '); udec(b); flips++; }
             uputs("\r\n");
-            fails++; flips++;
         }
     }
 
     uputs("--> ");
     if (flips == 0) uputs("clean echo (injector disarmed)\r\n");
-    else { uputs("injected fault observed on "); udec(flips); uputs(" frame(s)\r\n"); }
-    (void)fails;
+    else if (flips > 1) uputs("more than one wrong bit: check the wiring and the FPGA\r\n");
+    else uputs("injected fault observed on 1 frame(s)\r\n");
 
-    // machine-parseable result for `hardfuzz run` (the host scans for "RESULT <0|1> ...")
-    uputs("RESULT "); uputc(flips ? '1' : '0'); uputc(' ');
-    if (flips) { uputs("SPI flip on "); udec(flips); uputs(" frame(s)"); }
-    else         uputs("SPI clean");
-    uputs("\r\n");
+    // machine-parseable result for `hardfuzz run` (the host scans for "RESULT <0|1|E> ...").
+    // The injector flips one bit per run, so more wrong bits mean the bus itself does not work.
+    if      (flips > 1) uputs("RESULT E SPI bus not working, more than one wrong bit\r\n");
+    else if (flips)     uputs("RESULT 1 SPI flip on 1 frame(s)\r\n");
+    else                uputs("RESULT 0 SPI clean\r\n");
 }
 
 int main(void) {

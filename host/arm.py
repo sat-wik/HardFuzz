@@ -40,6 +40,20 @@ def reg_read(ser, addr):
     return b[0]
 
 
+def arm(ser, protocol, r1, r2, r3):
+    """Arm one fault. Same order as RegClient::arm() in include/hardfuzz/reg_client.hpp.
+
+    Disarm first: every write takes effect at once, so changing the protocol or a parameter
+    while reg0 is still 1 would inject with a mix of old and new settings.
+    """
+    reg_write(ser, 0, 0x00)
+    reg_write(ser, 4, protocol)            # 0 = SPI, 1 = I2C, 2 = CAN (single-protocol tops ignore it)
+    reg_write(ser, 1, r1)
+    reg_write(ser, 2, r2)
+    reg_write(ser, 3, r3)
+    reg_write(ser, 0, 0x01)                # enable last
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -66,25 +80,13 @@ def main():
     args = ap.parse_args()
     with serial.Serial(args.port, args.baud, timeout=0.5) as ser:
         if args.cmd == "arm":
-            reg_write(ser, 4, 0)               # protocol = SPI (combined top; ignored by standalone)
-            reg_write(ser, 3, args.bit)
-            reg_write(ser, 1, args.frame & 0xFF)
-            reg_write(ser, 2, (args.frame >> 8) & 0xFF)
-            reg_write(ser, 0, 0x01)            # enable
+            arm(ser, 0, args.frame, args.frame >> 8, args.bit)       # reg1/2 = frame, reg3 = bit
             print(f"armed: flip frame {args.frame}, bit {args.bit} (MISO)")
         elif args.cmd == "i2c":
-            reg_write(ser, 4, 1)               # protocol = I2C
-            reg_write(ser, 1, args.byte & 0xFF)          # target_byte
-            reg_write(ser, 2, args.stretch & 0xFF)       # stretch_len[7:0]
-            reg_write(ser, 3, (args.stretch >> 8) & 0xFF)  # stretch_len[15:8]
-            reg_write(ser, 0, 0x01)            # enable
+            arm(ser, 1, args.byte, args.stretch, args.stretch >> 8)  # reg1 = byte, reg2/3 = stretch
             print(f"armed: stretch byte {args.byte} for {args.stretch} cycles (~{args.stretch/12:.0f} us)")
         elif args.cmd == "can":
-            reg_write(ser, 4, 2)               # protocol = CAN
-            reg_write(ser, 1, args.bit & 0xFF)           # target_bit[7:0]
-            reg_write(ser, 2, (args.bit >> 8) & 0xFF)    # target_bit[15:8]
-            reg_write(ser, 3, args.width & 0xFF)         # width
-            reg_write(ser, 0, 0x01)            # enable
+            arm(ser, 2, args.bit, args.bit >> 8, args.width)         # reg1/2 = bit, reg3 = width
             print(f"armed: force bus dominant at bit {args.bit} for {args.width} bit(s)")
         elif args.cmd == "disarm":
             reg_write(ser, 0, 0x00)

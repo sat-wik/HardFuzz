@@ -1,0 +1,1199 @@
+{
+  "name": "CAN corruption sweep",
+  "target": "STM32F446 CAN1 to CAN2 vs hardfuzz_v1_top",
+  "standard": "IEC 61508",
+  "faults": [
+    {
+      "id": "CAN-b1-w1",
+      "protocol": "can",
+      "bit": 1,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b2-w1",
+      "protocol": "can",
+      "bit": 2,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b3-w1",
+      "protocol": "can",
+      "bit": 3,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b4-w1",
+      "protocol": "can",
+      "bit": 4,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b5-w1",
+      "protocol": "can",
+      "bit": 5,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b6-w1",
+      "protocol": "can",
+      "bit": 6,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b7-w1",
+      "protocol": "can",
+      "bit": 7,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b8-w1",
+      "protocol": "can",
+      "bit": 8,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b9-w1",
+      "protocol": "can",
+      "bit": 9,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b10-w1",
+      "protocol": "can",
+      "bit": 10,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b11-w1",
+      "protocol": "can",
+      "bit": 11,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b12-w1",
+      "protocol": "can",
+      "bit": 12,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-RTR"
+    },
+    {
+      "id": "CAN-b13-w1",
+      "protocol": "can",
+      "bit": 13,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-IDE"
+    },
+    {
+      "id": "CAN-b14-w1",
+      "protocol": "can",
+      "bit": 14,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-r0"
+    },
+    {
+      "id": "CAN-b15-w1",
+      "protocol": "can",
+      "bit": 15,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DLC"
+    },
+    {
+      "id": "CAN-b16-w1",
+      "protocol": "can",
+      "bit": 16,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DLC"
+    },
+    {
+      "id": "CAN-b17-w1",
+      "protocol": "can",
+      "bit": 17,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DLC"
+    },
+    {
+      "id": "CAN-b18-w1",
+      "protocol": "can",
+      "bit": 18,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DLC"
+    },
+    {
+      "id": "CAN-b19-w1",
+      "protocol": "can",
+      "bit": 19,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b20-w1",
+      "protocol": "can",
+      "bit": 20,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b21-w1",
+      "protocol": "can",
+      "bit": 21,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b22-w1",
+      "protocol": "can",
+      "bit": 22,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b23-w1",
+      "protocol": "can",
+      "bit": 23,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b24-w1",
+      "protocol": "can",
+      "bit": 24,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b25-w1",
+      "protocol": "can",
+      "bit": 25,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b26-w1",
+      "protocol": "can",
+      "bit": 26,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b27-w1",
+      "protocol": "can",
+      "bit": 27,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b28-w1",
+      "protocol": "can",
+      "bit": 28,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b29-w1",
+      "protocol": "can",
+      "bit": 29,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b30-w1",
+      "protocol": "can",
+      "bit": 30,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b31-w1",
+      "protocol": "can",
+      "bit": 31,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b32-w1",
+      "protocol": "can",
+      "bit": 32,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b33-w1",
+      "protocol": "can",
+      "bit": 33,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b34-w1",
+      "protocol": "can",
+      "bit": 34,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b35-w1",
+      "protocol": "can",
+      "bit": 35,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b36-w1",
+      "protocol": "can",
+      "bit": 36,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b37-w1",
+      "protocol": "can",
+      "bit": 37,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b38-w1",
+      "protocol": "can",
+      "bit": 38,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b39-w1",
+      "protocol": "can",
+      "bit": 39,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-stuff"
+    },
+    {
+      "id": "CAN-b40-w1",
+      "protocol": "can",
+      "bit": 40,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b41-w1",
+      "protocol": "can",
+      "bit": 41,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b42-w1",
+      "protocol": "can",
+      "bit": 42,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b43-w1",
+      "protocol": "can",
+      "bit": 43,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b44-w1",
+      "protocol": "can",
+      "bit": 44,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-stuff"
+    },
+    {
+      "id": "CAN-b45-w1",
+      "protocol": "can",
+      "bit": 45,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b46-w1",
+      "protocol": "can",
+      "bit": 46,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b47-w1",
+      "protocol": "can",
+      "bit": 47,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b48-w1",
+      "protocol": "can",
+      "bit": 48,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b49-w1",
+      "protocol": "can",
+      "bit": 49,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b50-w1",
+      "protocol": "can",
+      "bit": 50,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b51-w1",
+      "protocol": "can",
+      "bit": 51,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b52-w1",
+      "protocol": "can",
+      "bit": 52,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b53-w1",
+      "protocol": "can",
+      "bit": 53,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b54-w1",
+      "protocol": "can",
+      "bit": 54,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-stuff"
+    },
+    {
+      "id": "CAN-b55-w1",
+      "protocol": "can",
+      "bit": 55,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b56-w1",
+      "protocol": "can",
+      "bit": 56,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b57-w1",
+      "protocol": "can",
+      "bit": 57,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b58-w1",
+      "protocol": "can",
+      "bit": 58,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b59-w1",
+      "protocol": "can",
+      "bit": 59,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b60-w1",
+      "protocol": "can",
+      "bit": 60,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b61-w1",
+      "protocol": "can",
+      "bit": 61,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b62-w1",
+      "protocol": "can",
+      "bit": 62,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b63-w1",
+      "protocol": "can",
+      "bit": 63,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b64-w1",
+      "protocol": "can",
+      "bit": 64,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b65-w1",
+      "protocol": "can",
+      "bit": 65,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b66-w1",
+      "protocol": "can",
+      "bit": 66,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b67-w1",
+      "protocol": "can",
+      "bit": 67,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b68-w1",
+      "protocol": "can",
+      "bit": 68,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b69-w1",
+      "protocol": "can",
+      "bit": 69,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRCDEL"
+    },
+    {
+      "id": "CAN-b70-w1",
+      "protocol": "can",
+      "bit": 70,
+      "width": 1,
+      "expect": "tolerated",
+      "requirement": "SR-CAN-ACK"
+    },
+    {
+      "id": "CAN-b71-w1",
+      "protocol": "can",
+      "bit": 71,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-ACKDEL"
+    },
+    {
+      "id": "CAN-b72-w1",
+      "protocol": "can",
+      "bit": 72,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-EOF"
+    },
+    {
+      "id": "CAN-b73-w1",
+      "protocol": "can",
+      "bit": 73,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-EOF"
+    },
+    {
+      "id": "CAN-b74-w1",
+      "protocol": "can",
+      "bit": 74,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-EOF"
+    },
+    {
+      "id": "CAN-b75-w1",
+      "protocol": "can",
+      "bit": 75,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-EOF"
+    },
+    {
+      "id": "CAN-b76-w1",
+      "protocol": "can",
+      "bit": 76,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-EOF"
+    },
+    {
+      "id": "CAN-b77-w1",
+      "protocol": "can",
+      "bit": 77,
+      "width": 1,
+      "expect": "detected",
+      "requirement": "SR-CAN-EOF"
+    },
+    {
+      "id": "CAN-b1-w6",
+      "protocol": "can",
+      "bit": 1,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b2-w6",
+      "protocol": "can",
+      "bit": 2,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b3-w6",
+      "protocol": "can",
+      "bit": 3,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b4-w6",
+      "protocol": "can",
+      "bit": 4,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b5-w6",
+      "protocol": "can",
+      "bit": 5,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b6-w6",
+      "protocol": "can",
+      "bit": 6,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b7-w6",
+      "protocol": "can",
+      "bit": 7,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b8-w6",
+      "protocol": "can",
+      "bit": 8,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b9-w6",
+      "protocol": "can",
+      "bit": 9,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b10-w6",
+      "protocol": "can",
+      "bit": 10,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b11-w6",
+      "protocol": "can",
+      "bit": 11,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ID"
+    },
+    {
+      "id": "CAN-b12-w6",
+      "protocol": "can",
+      "bit": 12,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-RTR"
+    },
+    {
+      "id": "CAN-b13-w6",
+      "protocol": "can",
+      "bit": 13,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-IDE"
+    },
+    {
+      "id": "CAN-b14-w6",
+      "protocol": "can",
+      "bit": 14,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-r0"
+    },
+    {
+      "id": "CAN-b15-w6",
+      "protocol": "can",
+      "bit": 15,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DLC"
+    },
+    {
+      "id": "CAN-b16-w6",
+      "protocol": "can",
+      "bit": 16,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DLC"
+    },
+    {
+      "id": "CAN-b17-w6",
+      "protocol": "can",
+      "bit": 17,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DLC"
+    },
+    {
+      "id": "CAN-b18-w6",
+      "protocol": "can",
+      "bit": 18,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DLC"
+    },
+    {
+      "id": "CAN-b19-w6",
+      "protocol": "can",
+      "bit": 19,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b20-w6",
+      "protocol": "can",
+      "bit": 20,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b21-w6",
+      "protocol": "can",
+      "bit": 21,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b22-w6",
+      "protocol": "can",
+      "bit": 22,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b23-w6",
+      "protocol": "can",
+      "bit": 23,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b24-w6",
+      "protocol": "can",
+      "bit": 24,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b25-w6",
+      "protocol": "can",
+      "bit": 25,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b26-w6",
+      "protocol": "can",
+      "bit": 26,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA0"
+    },
+    {
+      "id": "CAN-b27-w6",
+      "protocol": "can",
+      "bit": 27,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b28-w6",
+      "protocol": "can",
+      "bit": 28,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b29-w6",
+      "protocol": "can",
+      "bit": 29,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b30-w6",
+      "protocol": "can",
+      "bit": 30,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b31-w6",
+      "protocol": "can",
+      "bit": 31,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b32-w6",
+      "protocol": "can",
+      "bit": 32,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b33-w6",
+      "protocol": "can",
+      "bit": 33,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b34-w6",
+      "protocol": "can",
+      "bit": 34,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA1"
+    },
+    {
+      "id": "CAN-b35-w6",
+      "protocol": "can",
+      "bit": 35,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b36-w6",
+      "protocol": "can",
+      "bit": 36,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b37-w6",
+      "protocol": "can",
+      "bit": 37,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b38-w6",
+      "protocol": "can",
+      "bit": 38,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b39-w6",
+      "protocol": "can",
+      "bit": 39,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-stuff"
+    },
+    {
+      "id": "CAN-b40-w6",
+      "protocol": "can",
+      "bit": 40,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b41-w6",
+      "protocol": "can",
+      "bit": 41,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b42-w6",
+      "protocol": "can",
+      "bit": 42,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b43-w6",
+      "protocol": "can",
+      "bit": 43,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA2"
+    },
+    {
+      "id": "CAN-b44-w6",
+      "protocol": "can",
+      "bit": 44,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-stuff"
+    },
+    {
+      "id": "CAN-b45-w6",
+      "protocol": "can",
+      "bit": 45,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b46-w6",
+      "protocol": "can",
+      "bit": 46,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b47-w6",
+      "protocol": "can",
+      "bit": 47,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b48-w6",
+      "protocol": "can",
+      "bit": 48,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b49-w6",
+      "protocol": "can",
+      "bit": 49,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b50-w6",
+      "protocol": "can",
+      "bit": 50,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b51-w6",
+      "protocol": "can",
+      "bit": 51,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b52-w6",
+      "protocol": "can",
+      "bit": 52,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-DATA3"
+    },
+    {
+      "id": "CAN-b53-w6",
+      "protocol": "can",
+      "bit": 53,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b54-w6",
+      "protocol": "can",
+      "bit": 54,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-stuff"
+    },
+    {
+      "id": "CAN-b55-w6",
+      "protocol": "can",
+      "bit": 55,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b56-w6",
+      "protocol": "can",
+      "bit": 56,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b57-w6",
+      "protocol": "can",
+      "bit": 57,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b58-w6",
+      "protocol": "can",
+      "bit": 58,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b59-w6",
+      "protocol": "can",
+      "bit": 59,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b60-w6",
+      "protocol": "can",
+      "bit": 60,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b61-w6",
+      "protocol": "can",
+      "bit": 61,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b62-w6",
+      "protocol": "can",
+      "bit": 62,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b63-w6",
+      "protocol": "can",
+      "bit": 63,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b64-w6",
+      "protocol": "can",
+      "bit": 64,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b65-w6",
+      "protocol": "can",
+      "bit": 65,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b66-w6",
+      "protocol": "can",
+      "bit": 66,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b67-w6",
+      "protocol": "can",
+      "bit": 67,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b68-w6",
+      "protocol": "can",
+      "bit": 68,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRC"
+    },
+    {
+      "id": "CAN-b69-w6",
+      "protocol": "can",
+      "bit": 69,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-CRCDEL"
+    },
+    {
+      "id": "CAN-b70-w6",
+      "protocol": "can",
+      "bit": 70,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ACK"
+    },
+    {
+      "id": "CAN-b71-w6",
+      "protocol": "can",
+      "bit": 71,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-ACKDEL"
+    },
+    {
+      "id": "CAN-b72-w6",
+      "protocol": "can",
+      "bit": 72,
+      "width": 6,
+      "expect": "detected",
+      "requirement": "SR-CAN-EOF"
+    }
+  ]
+}

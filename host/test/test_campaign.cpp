@@ -22,6 +22,23 @@ struct FakeDut : Transport {
     }
 };
 
+// Applies ctrl_regs writes to a register file and keeps a copy after every write, so a
+// test can see what the FPGA was set to at each moment, not only at the end.
+struct RegLog : Transport {
+    struct Regs { uint8_t r[8] = {0}; };
+    Regs now; std::vector<Regs> steps; std::vector<uint8_t> in;
+    void send(const uint8_t* p, std::size_t n) override {
+        for (std::size_t i = 0; i < n; ++i) {
+            in.push_back(p[i]);
+            if (in.size() == 3) {
+                if (in[0] == 0x57 && in[1] < 8) now.r[in[1]] = in[2];
+                steps.push_back(now); in.clear();
+            }
+        }
+    }
+    std::size_t recv(uint8_t*, std::size_t) override { return 0; }
+};
+
 static int errors = 0;
 static void check(bool cond, const char* what) {
     std::printf("%s: %s\n", cond ? "PASS" : "FAIL", what);
@@ -44,6 +61,41 @@ int main() {
         const uint8_t* r = mt.regs();
         check(r[1] == 2 && r[2] == (60000 & 0xFF) && r[3] == ((60000 >> 8) & 0xFF) && r[0] == 1,
               "I2C arm writes reg1=byte,reg2/3=stretch,reg0=enable");
+    }
+
+    // ---- CAN arm, and a protocol that does not exist ----
+    {
+        RegLog log; RegClient rc(log);
+        rc.arm(Fault{"z", Protocol::Can, /*bit*/300, /*width*/6, "detected", ""});
+        const uint8_t* r = log.now.r;
+        check(r[1] == 44 && r[2] == 1 && r[3] == 6 && r[4] == 2 && r[0] == 1,
+              "CAN arm writes reg1/2=bit,reg3=width,reg4=2,reg0=enable");
+        rc.arm(Fault{"bad", static_cast<Protocol>(3), 9, 9, "detected", ""});
+        check(r[0] == 0, "arm() with an unknown protocol leaves the injector disarmed");
+    }
+
+    // ---- arming over an armed fault never injects with mixed settings ----
+    {
+        const Fault fs[] = {{"s", Protocol::Spi, 0x105, 3, "detected", ""},
+                            {"t", Protocol::Spi, 0x207, 6, "detected", ""},
+                            {"i", Protocol::I2c, 2, 60000, "detected", ""},
+                            {"j", Protocol::I2c, 3, 2400, "detected", ""},
+                            {"c", Protocol::Can, 300, 6, "detected", ""},
+                            {"d", Protocol::Can, 40, 1, "detected", ""}};
+        bool clean = true, armed_last = true; int pairs = 0;
+        for (const Fault& from : fs) for (const Fault& to : fs) {
+            RegLog log; RegClient rl(log);
+            rl.arm(from); log.steps.clear();
+            rl.arm(to); ++pairs;
+            const RegLog::Regs& end = log.steps.back();
+            for (std::size_t k = 0; k + 1 < log.steps.size(); ++k)
+                if (log.steps[k].r[0] & 1) clean = false;      // enabled before the last write
+            if (end.r[0] != 1) armed_last = false;
+            RegLog fresh; RegClient rf(fresh); rf.arm(to);     // same end state as from idle
+            for (int k = 0; k < 5; ++k) if (end.r[k] != fresh.now.r[k]) armed_last = false;
+        }
+        check(pairs == 36 && clean, "arm() stays disarmed until its last write, for all 36 switches");
+        check(armed_last, "arm() ends armed with exactly the new settings");
     }
 
     // ---- 2. Full campaign with a duplicate tuple + a failing scenario ----
@@ -102,6 +154,18 @@ int main() {
     check(parse_result("RESULT 1 I2C stretch fault\r\n").detail == "I2C stretch fault",
           "parse_result extracts detail");
     check(!parse_result("no marker here").fault_observed, "parse_result handles missing marker");
+    {
+        const Fault tol{"t", Protocol::Can, 13, 1, "tolerated", ""}, det{"d", Protocol::Can, 19, 1, "detected", ""};
+        const DutResult dead = parse_result("RESULT E CAN no acknowledge\r\n"), none = parse_result("noise");
+        FakeDut silent(""); SerialDutRunner sr(silent, 3);
+        const DutResult timeout = sr.run(tol);
+        check(!evaluate(tol, dead) && !evaluate(det, dead) && !evaluate(tol, none) && !evaluate(tol, timeout),
+              "a dead bus, garbage or silence never passes, not even as \"tolerated\"");
+        check(dead.detail == "test did not run: CAN no acknowledge", "the reason is kept in the report");
+        check(evaluate(tol, parse_result("RESULT 0 CAN clean\r\n")) &&
+              evaluate(det, parse_result("RESULT 1 CAN bit error, frame not delivered\r\n")),
+              "normal CAN results still pass");
+    }
     {
         FakeDut fake("dbyte...\r\nRESULT 1 I2C stretch fault\r\n");
         SerialDutRunner sdr(fake);

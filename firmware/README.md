@@ -1,7 +1,7 @@
 # firmware/ — STM32F446RE (NUCLEO) DUT masters
 
 Three apps for the NUCLEO DUT: `main.c` (SPI), `main_i2c.c` (I2C), and `main_multi.c`
-(combined SPI+I2C for `multi_inject_top`). Build one with `make APP=<name>`. The SPI app
+(combined SPI+I2C+CAN, for the custom board and `multi_inject_top`). Build one with `make APP=<name>`. The SPI app
 is documented first, then I2C, then the combined firmware.
 
 The STM32 is both the Device Under Test and the test instrument: it clocks SPI frames
@@ -9,8 +9,9 @@ into the FPGA, reads back the echo, and self-reports over the ST-Link virtual CO
 port. When the FPGA injector is armed, one bit comes back flipped and the STM32 names
 it — the Month 1 exit criterion, no logic analyzer required.
 
-Bare-metal, no HAL. Runs on the reset-default **16 MHz HSI** clock (no PLL to
-misconfigure). Built and vector-table-verified on Arm GNU Toolchain 15.2.
+Bare-metal, no HAL. `main.c` and `main_i2c.c` run on the reset-default **16 MHz HSI** clock.
+`main_multi.c` makes the same 16 MHz from the ST-LINK's 8 MHz clock, because CAN needs its
+accuracy, and falls back to the HSI without it. Built and vector-table-verified on Arm GNU Toolchain 15.2.
 
 ## Build & flash
 
@@ -151,11 +152,12 @@ breadboard makes this easy). Slave address is `0x42`.
 
 ---
 
-# Combined firmware (multi_inject_top) — `main_multi.c`
+# Combined firmware — `main_multi.c`
 
-One firmware that drives **both** SPI and I2C, matching the FPGA's `multi_inject_top`,
-so you switch protocols with no reflash on either side. Wire both buses at once
-(SPI on JA1–4, I2C on JA7/JA8, shared GND) and select in software.
+One firmware that drives SPI, I2C **and** CAN, matching the FPGA's combined tops
+(`hardfuzz_v1_top` on the custom board; `multi_inject_top` on the Cmod, without CAN),
+so you switch protocols with no reflash on either side. Wire all buses at once and select in
+software. On the Cmod: SPI on JA1–4, I2C on JA7/JA8, shared GND.
 
 ```
 make APP=main_multi
@@ -163,8 +165,67 @@ make flash APP=main_multi        # or: cp build/main_multi.bin /Volumes/<NUCLEO>
 ```
 
 Command protocol over the ST-Link VCP: **`S`** = select SPI, **`I`** = select I2C,
-**`R`** = run the selected protocol once (prints a `RESULT` line). The blue button runs
+**`C`** = select CAN, **`R`** = run the selected protocol once. Each run prints
+`RESULT <code> <detail>`: `1` = fault detected, `0` = no fault seen, `E` = the test itself did
+not work, for example because the bus is not connected. The blue button runs
 the currently-selected protocol. The host `hardfuzz` CLI sends `{proto, 'R'}` per fault,
-so a single mixed SPI+I2C campaign can run live against `multi_inject_top` with zero
-reflashing. (The standalone firmwares ignore the leading `S`/`I` byte and just run on
-`R`, so the CLI works with all three firmwares unchanged.)
+so a single mixed campaign can run live with zero reflashing. (The standalone firmwares ignore the
+leading `S`/`I` byte and just run on `R`, so the CLI works with all three firmwares unchanged.)
+
+On SPI, more than one wrong bit counts as `E`: the injector flips one bit per run, so more than
+that means a wire is loose or the FPGA is not running.
+
+## CAN (custom board only, not run on hardware yet)
+
+CAN1 of the STM32 sends one frame and CAN2 receives and acknowledges it. A CAN node that is
+alone on the bus never gets an acknowledge, so it reports an error on every frame, armed or not.
+Using both controllers avoids a second board, but each needs its own transceiver.
+
+**You need two SN65HVD230 modules (3.3 V).** The CAN pins are only on the NUCLEO's long outer
+connectors (CN7 and CN10, the "morpho" pins), not on the Arduino headers:
+
+| Module | Pin | NUCLEO |
+|---|---|---|
+| 1 | D (TXD, CTX) | PA12 = CN10 pin 12 |
+| 1 | R (RXD, CRX) | PA11 = CN10 pin 14 |
+| 2 | D (TXD, CTX) | PB13 = CN10 pin 30 |
+| 2 | R (RXD, CRX) | PB12 = CN10 pin 16 |
+| both | 3V3 | CN7 pin 16 |
+| both | GND | CN10 pin 20 (or pin 9) |
+
+D goes to TX and R goes to RX. They are not crossed over like a UART.
+
+Bus: join CANH, CANL and GND of both modules and of the HardFuzz terminal J5 (1 CANH, 2 CANL,
+3 GND), with HardFuzz between the two modules. **Exactly two 120 ohm terminations** belong on the
+bus. Most modules carry one each, so leave the JP1 shunts on the HardFuzz board off. With
+everything unpowered, a meter across CANH and CANL should read about 60 ohm.
+
+Run it from a PC, starting with the injector off. This needs the NUCLEO's UART on the ST-LINK,
+as it is by default:
+
+```
+make APP=main_multi && make flash APP=main_multi
+#   on the console of the ST-LINK port: C, then R      -> RESULT 0 CAN clean
+make -C ../host
+../host/build/hardfuzz run ../host/campaigns/can.json --arm-port <FPGA port> --dut-port <ST-LINK port>
+```
+
+The FPGA port is the **second** of the two serial ports that J1 ("FPGA USB") brings up. With the
+wrong one the FPGA is never armed, and every scenario reports "CAN clean".
+
+| Message | Look at |
+|---|---|
+| `E CAN needs the 8 MHz clock from the ST-LINK` | NUCLEO revision C-01, or changed solder bridges. Needs SB16, SB50 and SB54 closed and SB55 open (ST manual UM1724, "OSC clock supply"). The clock comes from the ST-LINK, so also try powering the NUCLEO through its USB port |
+| `E CAN bus stuck dominant` | module power, a D wire held low |
+| `E CAN1 cannot see its own frame` | module 1, its D and R wires swapped, CANH and CANL shorted together |
+| `E CAN no acknowledge`, `E CAN2 received nothing` | module 2: power, R wire, CANH and CANL |
+| `E CAN2 cannot drive the bus` | module 2: D wire |
+| a fault is reported with the injector off | termination, missing ground wire |
+
+- 500 kbit/s, standard ID 0x555, data A5 5A 0F F0, sampled at 87.5 % of the bit.
+- The frame is sent once. CAN normally repeats a failed frame by itself. The injector usually
+  misses that repeat (see "Known limit" in the main README), so it would arrive intact and hide
+  the fault.
+- Both controllers are reset before each run, so error counts do not add up over a campaign.
+- `make test` runs all three firmwares and the CAN driver on the PC against models of the STM32's
+  registers.

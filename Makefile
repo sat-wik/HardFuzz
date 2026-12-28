@@ -3,14 +3,14 @@
 TOP  ?= spi_inject_top
 PART ?= xc7a35tcpg236-1
 
-.PHONY: sim sim-all sim-echo sim-pulse sim-ctrl sim-spi sim-i2c sim-can sim-multi sim-board \
+.PHONY: sim sim-all sim-echo sim-pulse sim-ctrl sim-spi sim-i2c sim-can sim-multi sim-board sim-can-sweep \
         wave clean bit prog prog-flash prog-vivado bit-ice40 prog-ice40 sim-ice40
 
 # Fast simulation (Icarus) — the primary verifier until instruments arrive.
 sim: sim-all
 
 sim-all:
-	@for tb in tb_uart_echo tb_pulse_meter tb_ctrl_regs tb_spi_inject tb_i2c_inject tb_can_inject tb_multi_inject tb_hardfuzz_v1; do \
+	@for tb in tb_uart_echo tb_pulse_meter tb_ctrl_regs tb_spi_inject tb_i2c_inject tb_can_inject tb_multi_inject tb_hardfuzz_v1 tb_can_campaign; do \
 	  echo "=== $$tb ==="; ./sim/run_icarus.sh $$tb | grep -E 'PASS|FAIL|ALL|TEST'; echo; \
 	done
 
@@ -38,6 +38,13 @@ sim-multi:
 # The custom board's top level (rtl/hardfuzz_v1_top.v)
 sim-board:
 	./sim/run_icarus.sh tb_hardfuzz_v1
+
+# Every CAN fault against two simulated CAN nodes (about a minute), then compare the outcome
+# with the verdicts that host/campaigns/can*.json expect.
+sim-can-sweep:
+	./sim/run_icarus.sh tb_can_campaign > /dev/null
+	vvp build/sim/tb_can_campaign.out +SWEEP > build/sim/can_sweep.txt
+	python3 sim/check_can_campaigns.py build/sim/can_sweep.txt
 
 # Run a sim and open its waveform in Surfer.  make wave WAVE=tb_spi_inject
 WAVE ?= tb_spi_inject

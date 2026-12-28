@@ -15,6 +15,8 @@ $(BUILD)/hardfuzz: src/hardfuzz_cli.cpp $(wildcard include/hardfuzz/*.hpp)
 
 test: $(BUILD)/test_campaign
 	./$(BUILD)/test_campaign
+	python3 test/test_arm.py
+	python3 test/test_can_campaign.py
 $(BUILD)/test_campaign: test/test_campaign.cpp $(wildcard include/hardfuzz/*.hpp)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) $< -o $@

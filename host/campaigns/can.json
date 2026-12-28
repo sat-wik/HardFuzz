@@ -1,0 +1,19 @@
+{
+  "name": "CAN frame corruption campaign",
+  "target": "STM32F446 CAN1 to CAN2 vs hardfuzz_v1_top (ID 0x555, data A5 5A 0F F0)",
+  "standard": "IEC 61508",
+  "faults": [
+    { "id": "CAN-baseline",   "protocol": "can", "bit": 13, "width": 1, "expect": "tolerated", "requirement": "SR-CAN-00" },
+    { "id": "CAN-id",         "protocol": "can", "bit": 5,  "width": 1, "expect": "detected",  "requirement": "SR-CAN-01" },
+    { "id": "CAN-data",       "protocol": "can", "bit": 19, "width": 1, "expect": "detected",  "requirement": "SR-CAN-02" },
+    { "id": "CAN-data-wide",  "protocol": "can", "bit": 20, "width": 6, "expect": "detected",  "requirement": "SR-CAN-02" },
+    { "id": "CAN-stuff-bit",  "protocol": "can", "bit": 39, "width": 1, "expect": "detected",  "requirement": "SR-CAN-03" },
+    { "id": "CAN-crc",        "protocol": "can", "bit": 55, "width": 1, "expect": "detected",  "requirement": "SR-CAN-04" },
+    { "id": "CAN-crc-delim",  "protocol": "can", "bit": 69, "width": 1, "expect": "detected",  "requirement": "SR-CAN-05" },
+    { "id": "CAN-ack",        "protocol": "can", "bit": 70, "width": 1, "expect": "tolerated", "requirement": "SR-CAN-06" },
+    { "id": "CAN-ack-delim",  "protocol": "can", "bit": 71, "width": 1, "expect": "detected",  "requirement": "SR-CAN-05" },
+    { "id": "CAN-eof",        "protocol": "can", "bit": 74, "width": 1, "expect": "detected",  "requirement": "SR-CAN-05" },
+    { "id": "CAN-same-value", "protocol": "can", "bit": 35, "width": 4, "expect": "tolerated", "requirement": "SR-CAN-00" },
+    { "id": "CAN-data-again", "protocol": "can", "bit": 19, "width": 1, "expect": "detected",  "requirement": "SR-CAN-02" }
+  ]
+}
