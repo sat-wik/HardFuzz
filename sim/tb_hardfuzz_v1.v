@@ -9,6 +9,9 @@
 // It toggles that pin all the time, so if the FPGA drives too the net reads X and the
 // monitor fails. Monitors run on every clock from time 0; the tests run on top of them.
 //
+// With NETLIST defined, the design under test is the yosys netlist (`make sim-ice40`). That
+// run also sees glitches between LUTs, which the RTL cannot show.
+//
 module tb_hardfuzz_v1;
     localparam integer CLK_HZ        = 12_000_000;
     localparam integer BAUD          = 115_200;
@@ -52,7 +55,11 @@ module tb_hardfuzz_v1;
     reg  noise = 1'b0;
     always #3333 noise = ~noise;
 
+`ifdef NETLIST
+    hardfuzz_v1_net dut (
+`else
     hardfuzz_v1_top dut (
+`endif
         .clk12(clk),
         .host_txd(host_txd), .host_rxd(host_rxd),
         .ft_uart_tx(ft_uart_tx), .ft_uart_rx(ft_uart_rx),
@@ -105,13 +112,33 @@ module tb_hardfuzz_v1;
     always @(posedge clk) #7 monitors;      // after the clock edge
     always @(negedge clk) monitors;
 
+    // Reset as seen from outside: CS is low at power-on, so spi_miso_oe rises when it ends.
+    reg in_reset = 1'b1;
+    always @(posedge spi_miso_oe) in_reset = 1'b0;
+
+    // Outputs that something reacts to must not glitch, not even for zero time. The shortest
+    // legal level on them is one clock. Bit 0 is i2c_sda, bit 6 is can_txd.
+    real edge_t [0:6]; integer glitches = 0;
+    wire [6:0] clean_out = {can_txd, trig_out, spi_miso_oe, host_rxd, led_arm, i2c_scl, i2c_sda};
+    genvar g;
+    generate for (g = 0; g < 7; g = g + 1) begin : g_glitch
+        initial edge_t[g] = 0;
+        always @(clean_out[g]) begin
+            if ($realtime > 1000 && $realtime - edge_t[g] < 40.0) begin
+                if (glitches < 5) $display("  output %0d glitches at %0t", g, $time);
+                glitches = glitches + 1;
+            end
+            edge_t[g] = $realtime;
+        end
+    end endgenerate
+
     integer trig_pulses = 0;
     always @(posedge trig_out) trig_pulses = trig_pulses + 1;
     reg oe_seen = 1'b0;
     always @(posedge spi_miso_oe) oe_seen = 1'b1;
 
     // ---- helpers -------------------------------------------------------------
-    task check(input ok, input [8*64-1:0] what);
+    task check(input ok, input [8*96-1:0] what);
         begin
             if (ok === 1'b1) $display("PASS: %0s", what);
             else begin $display("FAIL: %0s", what); errors = errors + 1; end
@@ -248,14 +275,14 @@ module tb_hardfuzz_v1;
         // ===== power-on: CS is already low, as it can be when a target is running =====
         spi_cs = 1'b0;
         #2;
-        check(dut.rst === 1'b1 && led_arm !== 1'b1, "power-on: in reset, not armed");
+        check(in_reset && led_arm !== 1'b1, "power-on: in reset, not armed");
         check(host_rxd === 1'b1 && ft_uart_rx === 1'b1 && can_txd === 1'b1 &&
               spi_miso_oe === 1'b0 && trig_out === 1'b0,
               "power-on: outputs idle before the first clock");
-        @(negedge dut.rst);
-        check(cyc >= 1000 && cyc <= 1100, "power-on: reset ends by itself after about 1024 clocks");
-        check(!oe_seen, "power-on: spi_miso_oe stays low in reset although CS is low");
-        #1 check(spi_miso_oe === 1'b1, "after reset: SPI is the default protocol");
+        @(negedge in_reset);
+        check(cyc >= 1000 && cyc <= 1100,
+              "power-on: spi_miso_oe low although CS is low, until reset ends after ~1024 clocks");
+        #1000 check(spi_miso_oe === 1'b1, "after reset: SPI is the default protocol");
         spi_cs = 1'b1; #1000;
         clean = 1;
         for (i = 0; i < 8; i = i + 1) begin
@@ -340,9 +367,12 @@ module tb_hardfuzz_v1;
         // ===== heartbeat =====
         wait (hb_edges >= 3);
         check(hb_period == 12_000, "heartbeat: period is CLK_HZ clocks (1 Hz at 12 MHz)");
+`ifndef NETLIST
         check(dut.CLK_HZ == 12_000_000 && dut.u_core.CLK_HZ == 12_000_000,
               "heartbeat: default CLK_HZ is 12 MHz");
+`endif
 
+        check(glitches == 0, "no glitches on CAN, trigger, MISO enable, UART, ARM LED, I2C");
         check(mon_errors == 0, "monitors: idle levels, U16, UART pair, bus release");
         if (errors == 0) $display("ALL TESTS PASSED");
         else             $display("%0d TEST(S) FAILED", errors);

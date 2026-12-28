@@ -94,7 +94,7 @@ in at once.
 
 The pin file exists: [constraints/hardfuzz_v1.pcf](../constraints/hardfuzz_v1.pcf), generated
 from the schematic. The top level is [rtl/hardfuzz_v1_top.v](../rtl/hardfuzz_v1_top.v). It passes
-simulation; it has not been built with the iCE40 tools or run on a board yet.
+simulation, fits the FPGA and meets 12 MHz; it has not run on a board yet.
 
 What it does on this board:
 
@@ -110,7 +110,8 @@ What it does on this board:
 
 Steps:
 
-- [ ] **Simulate:** `make sim`. All testbenches print "ALL TESTS PASSED".
+- [ ] **Simulate:** `make sim`, and `make sim-ice40` for the synthesized netlist. All testbenches
+      print "ALL TESTS PASSED".
 - [ ] **Build:** `make bit-ice40`. It writes `build/ice40/hardfuzz_v1.bin` and stops if the design
       misses 12 MHz. Leave the bitstream configuration clock at its default. Do not select a
       faster one. The Makefile targets `bit`, `prog` and `prog-flash` are for the Cmod A7 only.
@@ -203,12 +204,12 @@ HardFuzz: SPI MISO, UART_TTX, UART2_TX, SPIO_SCLK, SPIO_MOSI, SPIO_CS, TRIG_OUT.
 
 | Step | Risk | Mitigation |
 |---|---|---|
-| Board top-level RTL (Ph.4) | Medium: simulated only, never built or run on a board | `make sim`, then `make bit-ice40` before the boards arrive |
+| Board top-level RTL (Ph.4) | Medium: builds and simulates, never run on a board | `make sim`, `make sim-ice40` and `make bit-ice40` after every RTL change |
 | Power at first plug-in (Ph.3) | Medium: +5V overshoot | Scope on TP1, peak below 6 V |
 | NimBLE advertising (Ph.5) | Medium — the one firmware TODO | Follow ESP-IDF `bleprph`; verify with nRF Connect |
 | Antenna (Ph.2) | Medium: silent BLE range loss | The ESP32 antenna hangs over the top edge; keep metal and the enclosure away from it |
 | Generic parts (Ph.2) | Low: procurement | Part numbers are in `bom.csv` |
 
 The fault cores, the campaign engine, the schematic and layout, the wire contracts and the app
-logic are in the repo, and so is the board top-level RTL (simulated). Still open: the first iCE40
-build and the NimBLE bring-up.
+logic are in the repo, and so is the board top-level RTL (built and
+simulated). Still open: the first run on a board and the NimBLE bring-up.

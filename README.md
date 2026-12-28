@@ -48,7 +48,7 @@ rtl/            Verilog sources
   can_inject_top.v  Month 2 integration: host-armed CAN frame corruption (sim-only)
   multi_inject_core.v combined injector without pins (reg4 selects SPI, I2C or CAN)
   multi_inject_top.v Month 4: Cmod A7 top for it, SPI+I2C in one bitstream
-  hardfuzz_v1_top.v custom board top (iCE40): SPI+I2C+CAN, simulated, not yet on hardware
+  hardfuzz_v1_top.v custom board top (iCE40): SPI+I2C+CAN, builds, not yet on hardware
 sim/            testbenches + Icarus runner (primary verifier for now)
 constraints/    cmod_a7.xdc  (Cmod A7 pinout; SPI on Pmod JA), hardfuzz_v1.pcf (custom board, generated)
 scripts/        Vivado batch build / program TCL

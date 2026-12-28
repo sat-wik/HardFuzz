@@ -94,8 +94,16 @@ module hardfuzz_v1_top #(
     assign i2c_scl     = (scl_oe & ~rst) ? 1'b0 : 1'bz;
     assign i2c_sda     = (sda_oe & ~rst) ? 1'b0 : 1'bz;
 
-    assign can_txd     = ~can_force | rst;         // 0 = dominant
-    assign trig_out    = trig & ~rst;
+    // can_force and trig come out of comparators, which glitch for some ns while a counter
+    // carries. Register them so no glitch reaches the CAN bus or a trigger input. This adds
+    // one clock (83 ns). Both registers power up at 0, the idle state.
+    reg can_dom = 1'b0, trig_q = 1'b0;
+    always @(posedge clk12) begin
+        can_dom <= can_force & ~rst;
+        trig_q  <= trig & ~rst;
+    end
+    assign can_txd     = ~can_dom;                 // 0 = dominant
+    assign trig_out    = trig_q;
 
     // ---- unused outputs, at their idle level --------------------------------
     assign spio_cs     = 1'b1;

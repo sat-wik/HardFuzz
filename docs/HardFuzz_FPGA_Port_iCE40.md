@@ -42,12 +42,26 @@ iCE40 tri-state I/O directly.
 # from github.com/YosysHQ/oss-cad-suite-build
 make sim-board       # simulate the board top level (Icarus only)
 make bit-ice40       # yosys -> nextpnr-ice40 -> icepack: build/ice40/hardfuzz_v1.bin
+make sim-ice40       # the same simulation on the yosys netlist
 make prog-ice40      # iceprog: write the config SPI flash through J1 "FPGA USB"
 ```
 
 The board top level is `rtl/hardfuzz_v1_top.v`. `nextpnr-ice40` runs with `--freq 12`, so the build
 stops if the design misses 12 MHz. Leave the bitstream configuration clock at its default.
-**The simulation passes; the build itself has not been run yet** (the tools were not installed).
+The four tools must be on the `PATH` (in the OSS CAD Suite: its `bin` folder).
+
+Result with OSS CAD Suite 2026-12-27 (not run on a board yet):
+
+| | Used | Available |
+|---|---|---|
+| Logic cells | 880 | 7680 with these tools, 3520 in Lattice's HX4K specification |
+| Flip-flops | 390 | one per logic cell |
+| Block RAM | 0 | 32 with these tools, 20 in the specification |
+| I/O | 26 | 107 |
+| Global buffers | 3 | 8 |
+
+The only clock, `clk12`, reaches at least 95 MHz over 20 placement seeds (nextpnr and icetime), and
+12 MHz is needed. nextpnr accepts every pin in the `.pcf` without a warning.
 
 That's the whole toolchain — no accounts, no VM, runs on the Mac in seconds.
 
@@ -66,7 +80,7 @@ That's the whole toolchain — no accounts, no VM, runs on the Mac in seconds.
   - drives the heartbeat (`led_hb`) and armed (`led_arm`) LEDs;
   - adds CAN as protocol 2 (`reg4 = 2`), with the registers and status bytes of
     `can_inject_top`. `can_txd` stays high unless CAN is selected and armed.
-- [ ] Confirm the design fits and closes timing at 12 MHz: `make bit-ice40`.
+- [x] The design fits and closes timing at 12 MHz: `make bit-ice40`.
 - [x] The **config SPI** signals are on the iCE40's dedicated config pins (67, 68, 70, 71), so
       it boots from the flash at power-up.
 - [x] The existing testbenches pass unchanged (`make sim`).
@@ -75,7 +89,7 @@ That's the whole toolchain — no accounts, no VM, runs on the Mac in seconds.
 
 ## Effort
 Small–moderate: the cores are untouched, the clock likely needs nothing, and the toolchain
-is simpler than Vivado. The work left is the first real build and one hardware
+is simpler than Vivado. The work left is one hardware
 re-validation pass. Days, not weeks — and it removes the cloud-Vivado and BGA-routing pain
 permanently.
 

@@ -135,7 +135,7 @@ code-generated KiCad project.
 `ctrl_regs`, the DUT run-command firmware, and the **header-only C++17 engine** (the thing
 that makes the ESP32 port cheap). The ESP32 is on the rev B board, the firmware scaffold is in
 `firmware/esp32/` and the phone app is in `app/`. The FPGA board top level is
-`rtl/hardfuzz_v1_top.v` (simulated). Still open: its first iCE40 build and the BLE bring-up on
+`rtl/hardfuzz_v1_top.v` (built and simulated). Still open: its first run and the BLE bring-up on
 hardware. The v1 board + host flow keeps working throughout — v2 is an
 additive path.
 

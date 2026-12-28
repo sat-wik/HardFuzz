@@ -4,7 +4,7 @@ TOP  ?= spi_inject_top
 PART ?= xc7a35tcpg236-1
 
 .PHONY: sim sim-all sim-echo sim-pulse sim-ctrl sim-spi sim-i2c sim-can sim-multi sim-board \
-        wave clean bit prog prog-flash prog-vivado bit-ice40 prog-ice40
+        wave clean bit prog prog-flash prog-vivado bit-ice40 prog-ice40 sim-ice40
 
 # Fast simulation (Icarus) — the primary verifier until instruments arrive.
 sim: sim-all
@@ -86,6 +86,18 @@ $(ICE_OUT).bin: $(ICE_OUT).asc
 
 prog-ice40: $(ICE_OUT).bin
 	iceprog $<
+
+# The board testbench on the yosys netlist. It needs yosys, so `make sim` leaves it out.
+# It also catches glitches between LUTs, which the RTL simulation cannot show.
+$(ICE_OUT)_net.v: $(ICE_OUT).json
+	yosys -q -p 'read_json $<; rename $(ICE_TOP) hardfuzz_v1_net; write_verilog -noattr $@'
+
+sim-ice40: $(ICE_OUT)_net.v
+	@mkdir -p build/sim
+	iverilog -g2012 -DNETLIST -s tb_hardfuzz_v1 -o build/sim/tb_hardfuzz_v1_net.out \
+	    $(ICE_SRC) $< $$(yosys-config --datdir)/ice40/cells_sim.v \
+	    $$(yosys-config --datdir)/simcells.v sim/tb_hardfuzz_v1.v
+	vvp build/sim/tb_hardfuzz_v1_net.out
 
 clean:
 	rm -rf build *.vcd *.jou *.log .Xil
