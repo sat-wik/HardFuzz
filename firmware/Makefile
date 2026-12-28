@@ -21,18 +21,33 @@ BIN  = $(BUILD)/$(APP).bin
 # Per-app output names, so switching APP always rebuilds (no stale fw.bin footgun).
 LDFLAGS = -T stm32f446.ld -nostdlib -Wl,--gc-sections -Wl,-Map=$(BUILD)/$(APP).map
 
-.PHONY: all flash flash-openocd clean
+.PHONY: all test flash flash-openocd clean
 
 all: $(BIN)
 	@echo "built $(BIN)"
 
-$(ELF): $(SRC) stm32f446.ld
+$(ELF): $(SRC) $(wildcard src/*.h) stm32f446.ld
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(SRC) -o $@
 	$(SIZE) $@
 
 $(BIN): $(ELF)
 	$(OBJCOPY) -O binary $< $@
+
+# Run the firmware on this computer against models of the STM32's registers. No board needed.
+# test_can: the CAN driver. test_targets: each whole firmware, from the host's command to RESULT.
+HOSTCC ?= cc
+HOSTCFLAGS = -std=c11 -O1 -Wall -Wextra
+test: $(wildcard test/*.c src/*)
+	@mkdir -p $(BUILD)
+	$(HOSTCC) $(HOSTCFLAGS) test/test_can.c -o $(BUILD)/test_can
+	./$(BUILD)/test_can
+	$(HOSTCC) $(HOSTCFLAGS) -DFW='"../src/main.c"' -DHAS_SPI test/test_targets.c -o $(BUILD)/test_main
+	./$(BUILD)/test_main
+	$(HOSTCC) $(HOSTCFLAGS) -DFW='"../src/main_i2c.c"' -DHAS_I2C test/test_targets.c -o $(BUILD)/test_main_i2c
+	./$(BUILD)/test_main_i2c
+	$(HOSTCC) $(HOSTCFLAGS) -DFW='"../src/main_multi.c"' -DHAS_SPI -DHAS_I2C -DHAS_CAN test/test_targets.c -o $(BUILD)/test_main_multi
+	./$(BUILD)/test_main_multi
 
 # Flash over ST-Link (the NUCLEO's onboard programmer).
 flash: $(BIN)

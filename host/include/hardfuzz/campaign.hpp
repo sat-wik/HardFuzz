@@ -14,6 +14,7 @@ namespace hardfuzz {
 struct DutResult {
     bool        fault_observed = false;   // did the DUT catch/handle the injected fault?
     std::string detail;                   // free-text, e.g. "FLIP bit 3" / "I2C timeout"
+    bool        valid = true;             // false: the test itself did not work (no answer, dead bus)
 };
 
 // Executes one transaction on the DUT and returns what it observed. Real impl drives
@@ -45,6 +46,7 @@ struct ScenarioResult {
 
 // Verdict: did the DUT behave as the scenario required?
 inline bool evaluate(const Fault& f, const DutResult& r) {
+    if (!r.valid) return false;                             // no evidence either way, never a pass
     if (f.expect == "tolerated") return !r.fault_observed;  // must ride through
     return r.fault_observed;                                // "detected" (default)
 }

@@ -178,7 +178,14 @@ HardFuzz: SPI MISO, UART_TTX, UART2_TX, SPIO_SCLK, SPIO_MOSI, SPIO_CS, TRIG_OUT.
       Place them horizontally, one on pins 1-2 and one on pins 3-4. A vertical shunt on 1-3 would
       short CANH to CANL.
 - [ ] Flash the DUT (STM32) with the run-command firmware
-      ([firmware/src/main_multi.c](../firmware/src/main_multi.c)); wire its UART to J7: J7.1 to
+      ([firmware/src/main_multi.c](../firmware/src/main_multi.c)).
+- [ ] **CAN, from a PC.** Do this before you move the UART in the next step: it uses the NUCLEO's
+      ST-LINK port, and the phone app has no CAN campaign yet. Wire two SN65HVD230 modules and run
+      `host/campaigns/can.json` (12 scenarios) as described under "CAN" in
+      [firmware/README.md](../firmware/README.md). It has only run in simulation so far. With the
+      injector off the NUCLEO must report "CAN clean"; if not, fix the wiring first. Do not run a
+      campaign from the phone at the same time.
+- [ ] Wire the DUT's UART to J7: J7.1 to
       the DUT's RX, J7.2 to the DUT's TX, plus GND and VREF. On a NUCLEO-F446RE that UART
       (PA2/PA3) goes to the ST-LINK by default: open SB13 and SB14 and close SB62 and SB63 first
       (ST manual UM1724, "USART communication"). Then D1 is TX and D0 is RX.

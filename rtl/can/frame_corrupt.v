@@ -6,12 +6,18 @@
 // So a node can corrupt any frame simply by driving the bus dominant at the right
 // moment — no need to be the transmitter. This core watches the bus (RXD from the
 // transceiver), tracks the bit position from Start-Of-Frame, and on a host-chosen bit
-// forces the bus dominant for `width` bits. Depending on where you aim it, that one
-// primitive produces all three faults from the plan:
-//   * a corrupted data/CRC bit  -> receivers see a CRC mismatch  (bad CRC)
-//   * >=6 forced dominant bits   -> violates the 5-bit stuffing rule (stuff error)
-//   * a dominant bit in the EOF  -> EOF must be recessive          (form error)
-// Any of these makes real receivers flag an error and emit an error frame.
+// forces the bus dominant for `width` bits. What that does depends on where you aim it
+// (sim/tb_can_campaign.v runs every bit against two CAN nodes):
+//   * a recessive ID bit            -> the transmitter loses arbitration
+//   * a recessive data or CRC bit   -> the transmitter reads back the wrong level (bit
+//     error) and sends an error flag, which receivers see as a stuff error. They get no
+//     bad CRC, because the frame never reaches its end.
+//   * a delimiter or EOF bit        -> must be recessive (form error)
+//   * a bit that is dominant anyway -> no effect, but corrupt_count still counts it
+//
+// Known limit: the next SOF is only seen after a full 11 recessive bit times. On a bus with
+// back-to-back frames (exactly 11) it is usually missed, and the bit count then runs on into
+// the next frame. One extra idle bit is enough.
 //
 // SIM-ONLY so far: on hardware it needs a CAN transceiver (SN65HVD230) on TXD/RXD.
 // Bit timing is a simple SOF-synced divider (CLK_HZ/CAN_BITRATE clocks per bit);

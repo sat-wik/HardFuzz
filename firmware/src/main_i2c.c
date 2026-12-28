@@ -18,7 +18,9 @@
 
 #include <stdint.h>
 
+#ifndef REG                               // test/test_targets.c brings its own
 #define REG(a)  (*(volatile uint32_t *)(a))
+#endif
 #define CLK_MHZ 16u
 #define TIMEOUT_CYC (2u * 1000u * CLK_MHZ)   // ~2 ms software timeout per byte
 
@@ -147,9 +149,10 @@ static void i2c1_init(void) {
     I2C1_CR1   = CR1_PE;                          // enable
 }
 
-// machine-parseable result line for `hardfuzz run` (host scans for "RESULT <0|1> ...")
-static void emit_result(int observed, const char* detail) {
-    uputs("RESULT "); uputc(observed ? '1' : '0'); uputc(' '); uputs(detail); uputs("\r\n");
+// machine-parseable result line for `hardfuzz run` (host scans for "RESULT <0|1|E> ...")
+// '1' = fault seen, '0' = no fault, 'E' = the bus did not work, so the test did not run
+static void emit(char code, const char* detail) {
+    uputs("RESULT "); uputc(code); uputc(' '); uputs(detail); uputs("\r\n");
 }
 
 // ---- one I2C write campaign ---------------------------------------------
@@ -158,21 +161,23 @@ static void run_campaign(void) {
     uint32_t el, t_start, bt0, total_us, byte_us[4];
     int r, i, fault = 0, byte_res[4], nbytes = 0;
 
+    I2C1_SR1 = ~SR1_AF;           // a NACK in the last run leaves this set, and it fails every later START
+
     // bus must be free
     t_start = DWT_CYCCNT;
     while (I2C1_SR2 & SR2_BUSY) {
         if ((DWT_CYCCNT - t_start) > TIMEOUT_CYC) {
-            uputs("\r\nbus stuck busy\r\n"); emit_result(0, "I2C bus stuck busy"); return; }
+            uputs("\r\nbus stuck busy\r\n"); emit('E', "I2C bus stuck busy"); return; }
     }
 
     t_start = DWT_CYCCNT;
     I2C1_CR1 |= CR1_START;
-    if (wait_sr1(SR1_SB, &el)) { uputs("\r\nSTART failed\r\n"); emit_result(0, "I2C START failed"); i2c_stop(); return; }
+    if (wait_sr1(SR1_SB, &el)) { uputs("\r\nSTART failed\r\n"); emit('E', "I2C START failed"); i2c_stop(); return; }
     (void)I2C1_SR1;
     I2C1_DR = (0x42u << 1) | 0u;                  // address + write
     r = wait_sr1(SR1_ADDR, &el);
-    if (r == 2) { uputs("\r\naddress NACK - no slave at 0x42\r\n"); emit_result(0, "I2C address NACK"); i2c_stop(); return; }
-    if (r == 1) { uputs("\r\naddress timeout\r\n"); emit_result(0, "I2C address timeout"); i2c_stop(); return; }
+    if (r == 2) { uputs("\r\naddress NACK - no slave at 0x42\r\n"); emit('E', "I2C address NACK"); i2c_stop(); return; }
+    if (r == 1) { uputs("\r\naddress timeout\r\n"); emit('E', "I2C address timeout"); i2c_stop(); return; }
     (void)I2C1_SR1; (void)I2C1_SR2;               // clear ADDR
 
     // Send data bytes back-to-back, timing each. Print AFTER the transaction so
@@ -200,7 +205,7 @@ static void run_campaign(void) {
     uputs("total "); udec(total_us); uputs(" us  --> ");
     if (fault) uputs("I2C FAULT observed (clock stretch)\r\n");
     else       uputs("clean (bytes ~90us each, no abnormal stretch)\r\n");
-    emit_result(fault, fault ? "I2C stretch fault" : "I2C clean");
+    emit(fault ? '1' : '0', fault ? "I2C stretch fault" : "I2C clean");
 }
 
 int main(void) {
