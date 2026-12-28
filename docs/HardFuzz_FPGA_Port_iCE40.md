@@ -7,7 +7,7 @@ capability** (the RTL uses ~5% of the Artix; the control buses are slow). See th
 in the chat/roadmap; this doc is the *how*.
 
 ## Why this part
-- **TQFP-144, 0.5 mm leaded** — hand-solderable, hand-routable (likely 2-layer). No BGA fanout.
+- **TQFP-144, 0.5 mm leaded** — hand-solderable, hand-routable (the board is 4-layer). No BGA fanout.
 - **iCE40HX4K = HX8K die → ~7680 LUTs** via the open toolchain; the whole `multi_inject_top`
   is ~1–2k LUTs. Enormous headroom.
 - **~105 I/O** (need ~30). **KiCad stock symbol + footprint** (regenerate the sheet directly).
@@ -18,8 +18,9 @@ in the chat/roadmap; this doc is the *how*.
 ## What ports unchanged
 The RTL is **plain Verilog with no Xilinx IP** — the fault cores move as-is:
 `spi_slave`, `i2c_slave`, `frame_corrupt`, `bitflip_inj`, `timing_distort`, `ctrl_regs`,
-`uart_rx/tx`, `multi_inject_top`. Oversampling runs at the 12 MHz board clock, so no
-clock-IP dependency. Open-drain I2C (`assign scl = scl_oe ? 1'bz : 1'b0`) synthesizes to
+`uart_rx/tx`. The combined SPI + I2C logic moved from `multi_inject_top` into
+`multi_inject_core`, which the Cmod top and the board top now share. Oversampling runs at the 12 MHz board clock, so no
+clock-IP dependency. Open-drain I2C (`assign scl = scl_oe ? 1'b0 : 1'bz`) synthesizes to
 iCE40 tri-state I/O directly.
 
 ## What changes
@@ -32,36 +33,53 @@ iCE40 tri-state I/O directly.
 | Config | QSPI (x4) master | **SPI (x1) flash** on the iCE40 config pins (`SPI_SS_B/SCK/SO/SI`) + `CRESET`/`CDONE` |
 | Bitstream | `.bit` | `yosys → nextpnr → icepack → .bin`, program with `iceprog` |
 | Core voltage | 1.0 V (VCCINT) | **1.2 V (VCC)** |
-| Aux rails | 1.8 V (VCCAUX) | **none** — iCE40 needs only 1.2 V + 3.3 V (VPP tied to 3.3 V) |
+| Aux rails | 1.8 V (VCCAUX) | **none** — iCE40 needs only 1.2 V + 3.3 V (`VPP_2V5` tied to 3.3 V, `VPP_FAST` left open) |
 
 ## New build flow (all local, open-source)
 
 ```bash
-brew install --cask oss-cad-suite   # or download from YosysHQ; gives yosys/nextpnr/icestorm
-yosys -p 'synth_ice40 -json hf.json' rtl/*.v
-nextpnr-ice40 --hx8k --package tq144 --pcf hardfuzz.pcf --json hf.json --asc hf.asc
-icepack hf.asc hardfuzz.bin
-iceprog hardfuzz.bin                 # program the config SPI flash
+# yosys, nextpnr-ice40 and icestorm: download the OSS CAD Suite
+# from github.com/YosysHQ/oss-cad-suite-build
+make sim-board       # simulate the board top level (Icarus only)
+make bit-ice40       # yosys -> nextpnr-ice40 -> icepack: build/ice40/hardfuzz_v1.bin
+make prog-ice40      # iceprog: write the config SPI flash through J1 "FPGA USB"
 ```
+
+The board top level is `rtl/hardfuzz_v1_top.v`. `nextpnr-ice40` runs with `--freq 12`, so the build
+stops if the design misses 12 MHz. Leave the bitstream configuration clock at its default.
+**The simulation passes; the build itself has not been run yet** (the tools were not installed).
 
 That's the whole toolchain — no accounts, no VM, runs on the Mac in seconds.
 
 ## Port checklist
-- [ ] Write `hardfuzz.pcf` — map the top-level ports to TQ144 pins (from the regenerated
-      schematic sheet's net→pin assignment).
-- [ ] Confirm the design closes timing at 12 MHz on `--hx8k` (trivially — it's tiny/slow).
-- [ ] Pin the **config SPI** signals to the iCE40's dedicated config pins (per the HX4K
-      TQ144 datasheet) so power-up boot from the flash works.
-- [ ] Rebuild each sim's expectations unchanged (RTL is identical); re-verify on hardware.
-- [ ] Program the flash with `iceprog`; check the heartbeat LED.
+- [x] Pin file: `constraints/hardfuzz_v1.pcf`, generated from the schematic by
+      `gen/build_board.py`. Do not edit it by hand.
+- [x] Board top-level RTL: `rtl/hardfuzz_v1_top.v`, simulated by `sim/tb_hardfuzz_v1.v`. Its ports
+      are named as in the `.pcf`. It:
+  - sets `spi_miso_oe = sel_spi & ~spi_cs`, low during reset, and keeps `spi_miso` hi-Z otherwise
+    (U16 drives that pin when the enable is low);
+  - ANDs the two host UART receive lines (`host_txd`, `ft_uart_tx`) and drives both transmit
+    lines (`host_rxd`, `ft_uart_rx`). Only one host may send at a time;
+  - makes its own power-on reset (1024 clocks, 85 us), because no button reaches an FPGA I/O pin;
+  - holds unused outputs at idle: `spio_cs`, `uart_ttx`, `uart2_tx` high; `spio_sclk`,
+    `spio_mosi` low;
+  - drives the heartbeat (`led_hb`) and armed (`led_arm`) LEDs;
+  - adds CAN as protocol 2 (`reg4 = 2`), with the registers and status bytes of
+    `can_inject_top`. `can_txd` stays high unless CAN is selected and armed.
+- [ ] Confirm the design fits and closes timing at 12 MHz: `make bit-ice40`.
+- [x] The **config SPI** signals are on the iCE40's dedicated config pins (67, 68, 70, 71), so
+      it boots from the flash at power-up.
+- [x] The existing testbenches pass unchanged (`make sim`).
+- [ ] Re-verify the injectors on hardware.
+- [ ] Program the flash with `make prog-ice40`; check the heartbeat LED.
 
 ## Effort
 Small–moderate: the cores are untouched, the clock likely needs nothing, and the toolchain
-is simpler than Vivado. Real work is the `.pcf` + config-pin mapping + one hardware
+is simpler than Vivado. The work left is the first real build and one hardware
 re-validation pass. Days, not weeks — and it removes the cloud-Vivado and BGA-routing pain
 permanently.
 
 ## Power-tree impact (board)
 The power sheet simplifies: **+1V0 buck → +1V2**, and the **+1V8 LDO is removed** (iCE40
-needs no 1.8 V; `VPP_2V5` ties to 3.3 V). So the board loses a regulator. See
-`gen/power_sheet.py` — this is the one other sheet to touch alongside the FPGA sheet.
+needs no 1.8 V; `VPP_2V5` ties to 3.3 V). So the board loses a regulator. +1V2 starts first and
+its power-good enables +3V3. This is done, see `gen/power_sheet.py`.

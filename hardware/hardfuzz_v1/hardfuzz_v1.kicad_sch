@@ -2,7 +2,7 @@
 	(version 20260306)
 	(generator "hardfuzz-kigen")
 	(generator_version "10.0")
-	(uuid "69e2ae37-e761-4b4b-8814-edaf421d53a1")
+	(uuid "7a459b3d-ecb0-58c4-af3f-fa980f7b1fa4")
 	(paper "A3")
 	(title_block
 		(title "HardFuzz v1"))
@@ -18,14 +18,14 @@
 		(fields_autoplaced yes)
 		(stroke (width 0.1524) (type solid))
 		(fill (color 0 0 0 0.0000))
-		(uuid "10a60b0c-358d-44f2-98c1-cfee59c6cded")
+		(uuid "48ef548a-f14d-55bf-a995-bc8f87b65359")
 		(property "Sheetname" "FPGA" (at 30 29 0)
 			(effects (font (size 1.524 1.524)) (justify left bottom)))
 		(property "Sheetfile" "fpga.kicad_sch" (at 30 71 0)
 			(effects (font (size 1.27 1.27)) (justify left top)))
 		(instances
 			(project "hardfuzz_v1"
-				(path "/69e2ae37-e761-4b4b-8814-edaf421d53a1" (page "2"))))
+				(path "/7a459b3d-ecb0-58c4-af3f-fa980f7b1fa4" (page "2"))))
 	)
 	(sheet
 		(at 120 30)
@@ -37,14 +37,14 @@
 		(fields_autoplaced yes)
 		(stroke (width 0.1524) (type solid))
 		(fill (color 0 0 0 0.0000))
-		(uuid "1bff9a64-c354-4026-a2f6-e8ce4f813ad5")
+		(uuid "a34d4c0a-99f7-5240-a186-d0649652043e")
 		(property "Sheetname" "Power" (at 120 29 0)
 			(effects (font (size 1.524 1.524)) (justify left bottom)))
 		(property "Sheetfile" "power.kicad_sch" (at 120 71 0)
 			(effects (font (size 1.27 1.27)) (justify left top)))
 		(instances
 			(project "hardfuzz_v1"
-				(path "/69e2ae37-e761-4b4b-8814-edaf421d53a1" (page "3"))))
+				(path "/7a459b3d-ecb0-58c4-af3f-fa980f7b1fa4" (page "3"))))
 	)
 	(sheet
 		(at 210 30)
@@ -56,14 +56,14 @@
 		(fields_autoplaced yes)
 		(stroke (width 0.1524) (type solid))
 		(fill (color 0 0 0 0.0000))
-		(uuid "beb8bcd2-664a-4bff-a2e9-d44027519835")
+		(uuid "e0328cd2-5a8e-5d35-8622-b60584d3c1e3")
 		(property "Sheetname" "CAN" (at 210 29 0)
 			(effects (font (size 1.524 1.524)) (justify left bottom)))
 		(property "Sheetfile" "can.kicad_sch" (at 210 71 0)
 			(effects (font (size 1.27 1.27)) (justify left top)))
 		(instances
 			(project "hardfuzz_v1"
-				(path "/69e2ae37-e761-4b4b-8814-edaf421d53a1" (page "4"))))
+				(path "/7a459b3d-ecb0-58c4-af3f-fa980f7b1fa4" (page "4"))))
 	)
 	(sheet
 		(at 30 100)
@@ -75,14 +75,14 @@
 		(fields_autoplaced yes)
 		(stroke (width 0.1524) (type solid))
 		(fill (color 0 0 0 0.0000))
-		(uuid "3189020c-0945-40bd-9bf4-aa89785850c6")
+		(uuid "5fdced38-7800-5ca3-8346-67d56b74a41d")
 		(property "Sheetname" "Level Shift" (at 30 99 0)
 			(effects (font (size 1.524 1.524)) (justify left bottom)))
 		(property "Sheetfile" "levelshift.kicad_sch" (at 30 141 0)
 			(effects (font (size 1.27 1.27)) (justify left top)))
 		(instances
 			(project "hardfuzz_v1"
-				(path "/69e2ae37-e761-4b4b-8814-edaf421d53a1" (page "5"))))
+				(path "/7a459b3d-ecb0-58c4-af3f-fa980f7b1fa4" (page "5"))))
 	)
 	(sheet
 		(at 120 100)
@@ -94,14 +94,14 @@
 		(fields_autoplaced yes)
 		(stroke (width 0.1524) (type solid))
 		(fill (color 0 0 0 0.0000))
-		(uuid "2b536f1e-c9db-4a07-beef-f510a1251ab4")
+		(uuid "5af7c47b-5d41-5983-a850-44b2af226d88")
 		(property "Sheetname" "USB" (at 120 99 0)
 			(effects (font (size 1.524 1.524)) (justify left bottom)))
 		(property "Sheetfile" "usb.kicad_sch" (at 120 141 0)
 			(effects (font (size 1.27 1.27)) (justify left top)))
 		(instances
 			(project "hardfuzz_v1"
-				(path "/69e2ae37-e761-4b4b-8814-edaf421d53a1" (page "6"))))
+				(path "/7a459b3d-ecb0-58c4-af3f-fa980f7b1fa4" (page "6"))))
 	)
 	(sheet
 		(at 210 100)
@@ -113,14 +113,14 @@
 		(fields_autoplaced yes)
 		(stroke (width 0.1524) (type solid))
 		(fill (color 0 0 0 0.0000))
-		(uuid "653eaa44-ec19-4238-85c9-720b52f74fa8")
+		(uuid "09fcf104-d155-57a1-a9c1-0a7fb3a8c803")
 		(property "Sheetname" "ESP32" (at 210 99 0)
 			(effects (font (size 1.524 1.524)) (justify left bottom)))
 		(property "Sheetfile" "esp32.kicad_sch" (at 210 141 0)
 			(effects (font (size 1.27 1.27)) (justify left top)))
 		(instances
 			(project "hardfuzz_v1"
-				(path "/69e2ae37-e761-4b4b-8814-edaf421d53a1" (page "7"))))
+				(path "/7a459b3d-ecb0-58c4-af3f-fa980f7b1fa4" (page "7"))))
 	)
 	(sheet_instances
 		(path "/" (page "1")))

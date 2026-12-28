@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """HardFuzz — FPGA sheet, iCE40HX4K-TQ144 (see ../../docs/HardFuzz_FPGA_Port_iCE40.md).
 
-Re-scoped off the Artix-7 BGA onto a hand-solderable leaded QFP (TQFP-144). The
-fault-injection RTL uses ~5% of the part, so nothing is lost; the board becomes
-hand-routable and the toolchain becomes local/open (yosys/nextpnr/icestorm).
+Pin map rules that must not be "simplified" (all from Lattice's TQ144 pinout, DS1040 and
+the FPGA-TN-02006 hardware checklist):
 
-Net assignment by pin name: VCC/VCCPLL -> +1V2 (core), VCCIO/VCC_SPI/VPP -> +3V3,
-GND -> GND, CDONE/CRESET -> config housekeeping, a GBIN pin -> CLK12, and the bus +
-config-SPI-flash signals onto plain I/O. Spare I/O -> NC.
+  * the config flash MUST be on the dedicated SPI pins 67/68/70/71 — the part boots from
+    nowhere else;
+  * VPP_FAST (109) stays unconnected; only VPP_2V5 (108) goes to +3V3;
+  * GNDPLL0/1 (53/127) must NOT touch board ground: each is only the return of its own
+    VCCPLL filter (100R + 4.7uF + 100nF), needed even with the PLLs unused.
+
+Every other signal sits on ordinary I/O chosen for short routes and to stay clear
+of the pins beside a decoupling capacitor; SIG is the single source
+for the schematic, the board and constraints/hardfuzz_v1.pcf.
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -20,14 +25,30 @@ FP_FPGA = "Package_QFP:TQFP-144_20x20mm_P0.5mm"
 OSC = "Oscillator:ASE-xxxMHz"
 C, R, LED, SW = "Device:C", "Device:R", "Device:LED", "Switch:SW_Push"
 FP_C = "Capacitor_SMD:C_0402_1005Metric"
+FP_C6 = "Capacitor_SMD:C_0603_1608Metric"
 FP_R = "Resistor_SMD:R_0402_1005Metric"
+FP_LED = "LED_SMD:LED_0603_1608Metric"
 
-# bus signals -> plain I/O (order fixed; the .pcf maps these names to the pins below).
-# config-SPI flash (SCK/SI/SO/SS) must land on the iCE40's dedicated config pins — verify
-# against the HX4K TQ144 datasheet when writing the .pcf.
-BUS = ["SPI_SCLK", "SPI_MOSI", "SPI_MISO", "SPI_CS", "I2C_SCL", "I2C_SDA",
-       "UART_TTX", "UART_TRX", "CAN_TXD", "CAN_RXD", "TRIG", "HOST_TXD", "HOST_RXD",
-       "FLASH_SCK", "FLASH_MOSI", "FLASH_MISO", "FLASH_CS"]
+CONFIG = {"67": "FLASH_MOSI", "68": "FLASH_MISO", "70": "FLASH_SCK", "71": "FLASH_CS"}
+
+SIG = {
+    # clock on GBIN0
+    "129": "CLK12",
+    # target -> FPGA, through U10
+    "107": "SPI_SCLK", "106": "SPI_MOSI", "105": "SPIO_MISO", "104": "TRIG_IN",
+    "102": "SPI_CS", "98": "UART_TRX", "97": "UART2_RX",
+    # FPGA -> target, through U13
+    "96": "SPIO_SCLK", "95": "SPIO_MOSI", "94": "SPIO_CS", "87": "UART_TTX",
+    "85": "UART2_TX", "84": "TRIG_OUT",
+    # SPI MISO back to the target, tri-stated by its own enable (U16)
+    "83": "SPI_MISO", "82": "SPI_MISO_OE",
+    # open-drain I2C tap, CAN
+    "80": "I2C_SCL", "79": "I2C_SDA", "76": "CAN_TXD", "75": "CAN_RXD",
+    # control UARTs: ESP32 (v2) and FT2232 channel B (v1 PC host). The board top level must AND the two RX lines.
+    "2": "HOST_TXD", "1": "HOST_RXD", "43": "FT_UART_TX", "44": "FT_UART_RX",
+    # LEDs: heartbeat, injection armed
+    "138": "LED_HB", "139": "LED_ARM",
+}
 
 
 def _pins_named():
@@ -49,13 +70,17 @@ def _pins_named():
 
 
 def _netmap():
-    net, io_pins, clk_set = {}, [], False
-    for num, name in _pins_named():
-        if name.startswith("VCCIO") or name == "VCC_SPI" or "VPP" in name:
+    net, names = {}, dict(_pins_named())
+    for num, name in names.items():
+        if name == "VPP_FAST" or name == "NC":
+            continue                             # must float
+        elif name.startswith(("VCCPLL", "GNDPLL")):
+            net[num] = name                      # filtered supply / isolated return
+        elif name.startswith("VCCIO") or name in ("VCC_SPI", "VPP_2V5"):
             net[num] = "+3V3"
-        elif name == "VCC" or name.startswith("VCCPLL"):
+        elif name == "VCC":
             net[num] = "+1V2"
-        elif name.startswith("GND"):
+        elif name == "GND":
             net[num] = "GND"
         elif name == "CDONE":
             net[num] = "FPGA_DONE"
@@ -63,21 +88,32 @@ def _netmap():
             net[num] = "FPGA_CRESET"
         elif "CBSEL" in name:
             net[num] = "GND"                     # SPI-master config select
-        elif name == "NC":
-            continue
-        elif "GBIN0" in name and not clk_set:
-            net[num] = "CLK12"; clk_set = True   # clock on a global-buffer pin
-        elif name.startswith("IO"):
-            io_pins.append(num)
-    for sig, num in zip(BUS, io_pins):
+    for num, sig in {**CONFIG, **SIG}.items():
+        assert names[num].startswith("IO"), f"pin {num} is {names[num]}, not I/O"
+        assert num not in net, f"pin {num} assigned twice"
         net[num] = sig
+    assert len(set(SIG.values())) == len(SIG)
     return net
+
+
+def write_pcf(path):
+    """nextpnr constraints from the same table the board is wired from."""
+    pull = {"SPI_CS", "UART_TRX", "UART2_RX", "HOST_TXD", "FT_UART_TX"}
+    with open(path, "w") as f:
+        f.write("# Generated by hardware/hardfuzz_v1/gen/build_board.py. Do not edit by hand.\n"
+                "# iCE40HX4K-TQ144:  nextpnr-ice40 --hx8k --package tq144:4k --pcf <this file>\n"
+                "# Names are the board's net names, lower case; a board top-level wrapper has to\n"
+                "# use them. Config flash pins 67/68/70/71 are fixed by the part, not listed.\n"
+                "# spi_miso MUST be hi-Z whenever spi_miso_oe is 0: U16 then drives it.\n")
+        for num, sig in sorted(SIG.items(), key=lambda kv: kv[1]):
+            f.write(f"set_io {'-pullup yes ' if sig in pull else ''}{sig.lower()} {num}\n")
 
 
 def populate(s):
     def gnd(x, y, ref): s.add("power:GND", ref, "GND", x, y, {"1": "GND"})
     def rail(net, x, y, ref): s.add(f"power:{net}", ref, net, x, y, {"1": net})
-    def cap(ref, val, net, x, y): s.add(C, ref, val, x, y, {"1": net, "2": "GND"}, FP_C)
+    def cap(ref, val, net, x, y, fp=FP_C, ret="GND"):
+        s.add(C, ref, val, x, y, {"1": net, "2": ret}, fp)
 
     nets = _netmap()
     nunits = s.lib.unit_count(FPGA)
@@ -95,35 +131,39 @@ def populate(s):
           "Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm", mpn="ASE-12.000MHZ-LC-T")
     cap("C50", "100nF", "+3V3", 720, 555)
 
-    # config housekeeping: CRESET pull-up + button, CDONE pull-up + LED
+    # CRESET: pull-up, button, ~1 ms RC so the flash is ready before the FPGA reads it
     s.add(R, "R50", "10k", 160, 640, {"1": "+3V3", "2": "FPGA_CRESET"}, FP_R)
-    s.add(SW, "SW1", "RESET", 190, 655, {"1": "FPGA_CRESET", "2": "GND"},
+    cap("C87", "100nF", "FPGA_CRESET", 175, 640)
+    s.add(SW, "SW1", "RESET", 195, 655, {"1": "FPGA_CRESET", "2": "GND"},
           "Button_Switch_SMD:SW_SPST_CK_RS282G05A3")
-    s.add(R, "R52", "10k", 250, 640, {"1": "+3V3", "2": "FPGA_DONE"}, FP_R)
-    s.add(R, "R53", "330", 300, 640, {"1": "FPGA_DONE", "2": "DONE_LED"}, FP_R)
-    s.add(LED, "D40", "DONE", 300, 660, {"1": "DONE_LED", "2": "GND"},
-          "LED_SMD:LED_0603_1608Metric")
+    # CDONE: buffered by Q40 so nothing loads it. Q40's drain doubles as LS_OE_N, so the
+    # target-side drivers stay off until the FPGA is configured, with no firmware involved.
+    s.add(R, "R52", "1k", 250, 640, {"1": "+3V3", "2": "FPGA_DONE"}, FP_R)
+    s.add("Transistor_FET:BSS138", "Q40", "BSS138", 275, 655,
+          {"1": "FPGA_DONE", "2": "GND", "3": "LS_OE_N"}, "Package_TO_SOT_SMD:SOT-23",
+          mpn="BSS138")
+    s.add(R, "R53", "330", 310, 640, {"1": "+3V3", "2": "DONE_LED_A"}, FP_R)
+    s.add(LED, "D40", "DONE", 330, 660, {"1": "LS_OE_N", "2": "DONE_LED_A"}, FP_LED)
+    # heartbeat + armed LEDs
+    s.add(R, "R56", "330", 370, 640, {"1": "LED_HB", "2": "LED_HB_A"}, FP_R)
+    s.add(LED, "D42", "HB", 390, 660, {"1": "GND", "2": "LED_HB_A"}, FP_LED)
+    s.add(R, "R57", "330", 420, 640, {"1": "LED_ARM", "2": "LED_ARM_A"}, FP_R)
+    s.add(LED, "D43", "ARM", 440, 660, {"1": "GND", "2": "LED_ARM_A"}, FP_LED)
     gnd(200, 675, "#PWR44")
 
-    # decoupling: one 100nF per power pin -> 6x +1V2 (core) + 6x +3V3 (I/O).
-    # LAYOUT NOTE: place each of these snug against its iCE40 power pin, distributed
-    # around the chip; then route pin->cap (short) and a +1V2/+3V3 ring between the
-    # caps. Per-pin caps are what make the scattered core rail routable.
-    for i, (net, xx) in enumerate([("+1V2", 480), ("+1V2", 540), ("+3V3", 600), ("+3V3", 660)]):
-        cap(f"C5{i+1}", "100nF", net, xx, 640)               # C51,C52=+1V2  C53,C54=+3V3
-    for i in range(4):
-        cap(f"C{70+i}", "100nF", "+1V2", 480 + i * 16, 700)  # C70-C73 -> 6x +1V2 total
-    for i in range(4):
-        cap(f"C{74+i}", "100nF", "+3V3", 480 + i * 16, 720)  # C74-C77 -> 6x +3V3 total
+    # decoupling: one 100nF per supply pin (assignment is in board_layout.py) + bulk
+    for i, ref in enumerate(["C51", "C52", "C70", "C71"]):
+        cap(ref, "100nF", "+1V2", 480 + i * 16, 640)
+    for i, ref in enumerate(["C53", "C54", "C74", "C75", "C76", "C77", "C78", "C79", "C80", "C81"]):
+        cap(ref, "100nF", "+3V3", 480 + i * 16, 680)
+    cap("C82", "4.7uF", "+1V2", 560, 640, FP_C6)
+    cap("C83", "4.7uF", "+3V3", 576, 640, FP_C6)
+    cap("C84", "4.7uF", "+3V3", 592, 640, FP_C6)
 
-
-def build():
-    s = Schematic("HardFuzz - FPGA (iCE40HX4K-TQ144)", paper="A2")
-    populate(s)
-    return s
-
-
-if __name__ == "__main__":
-    out = os.path.join(os.path.dirname(__file__), "..", "fpga.kicad_sch")
-    conflicts = build().write(out)
-    print("wrote", os.path.normpath(out), "| collisions:", len(conflicts))
+    # PLL supply filters, returning to the isolated GNDPLL pins
+    for k, (r, c1, c2, x) in enumerate([("R54", "C72", "C85", 660), ("R55", "C73", "C86", 740)]):
+        s.add(R, r, "100R", x, 640, {"1": "+1V2", "2": f"VCCPLL{k}"}, FP_R)
+        cap(c1, "100nF", f"VCCPLL{k}", x + 16, 640, ret=f"GNDPLL{k}")
+        cap(c2, "4.7uF", f"VCCPLL{k}", x + 32, 640, FP_C6, ret=f"GNDPLL{k}")
+        s.add("power:PWR_FLAG", f"#FLG{40+2*k}", "PWR_FLAG", x, 680, {"1": f"VCCPLL{k}"})
+        s.add("power:PWR_FLAG", f"#FLG{41+2*k}", "PWR_FLAG", x + 20, 680, {"1": f"GNDPLL{k}"})

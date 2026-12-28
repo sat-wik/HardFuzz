@@ -1,5 +1,9 @@
 # HardFuzz — finishing the last GND connections (interactive routing)
 
+> **Obsolete.** This is about the previous layout; its coordinates and layer notes do not match
+> the current board. The rev B board is routed by script, see
+> [gen/README.md](../hardware/hardfuzz_v1/gen/README.md).
+
 The board is fully placed, planed, and ~96% routed with **0 electrical DRC violations**. What
 remains are a handful of **GND** airwires in congested spots that the autorouter and
 auto-stitch left for a human. This guide has verified, coordinate-by-coordinate steps for
