@@ -13,8 +13,9 @@ $(BUILD)/hardfuzz: src/hardfuzz_cli.cpp $(wildcard include/hardfuzz/*.hpp)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) -DHARDFUZZ_ENABLE_SERIAL $< -o $@   # POSIX serial for live mode
 
-test: $(BUILD)/test_campaign
+test: $(BUILD)/test_campaign cli
 	./$(BUILD)/test_campaign
+	python3 test/test_live.py $(BUILD)/hardfuzz
 	python3 test/test_arm.py
 	python3 test/test_can_campaign.py
 $(BUILD)/test_campaign: test/test_campaign.cpp $(wildcard include/hardfuzz/*.hpp)

@@ -38,7 +38,9 @@ Pieces:
 - **`CoverageTracker` + `Scheduler`** (`coverage.hpp`) — bitmap of faulted
   `(protocol, a, b)` tuples; the scheduler runs the least-covered fault first, so
   duplicate tuples deprioritize automatically.
-- **`CampaignRunner`** (`campaign.hpp`) — arm → run DUT → record verdict → update coverage.
+- **`CampaignRunner`** (`campaign.hpp`) — arm → run DUT → record verdict → update coverage. In live
+  mode, and on the ESP32, it also reads the fault back from the FPGA after arming, and after the
+  target's answer it checks that the injection counter has moved.
 - **`report.hpp`** — JSON/CSV export with IEC 61508 traceability fields.
 
 CLI:
@@ -60,9 +62,18 @@ Campaign JSON (`campaigns/example.json`): each fault takes role-named params —
 SPI `frame`/`bit`, I2C `byte`/`stretch_cycles`, CAN `bit`/`width` — plus `expect`
 (`detected`|`tolerated`) and a `requirement` tag for traceability.
 
-If the DUT answers `RESULT E`, or not at all, the test itself did not work (dead bus, loose wire,
-missing transceiver). The scenario then fails whatever it expected, and the report says
-"test did not run" with the reason. It counts neither as "detected" nor as "tolerated".
+The test itself did not work if the DUT answers `RESULT E` or not at all, if the FPGA does not
+answer, or if it injected nothing (dead bus, loose wire, missing transceiver). The scenario then
+fails whatever it expected, and the report says "test did not run" with the reason. It counts
+neither as "detected" nor as "tolerated": `fault_observed` is `null` in JSON and empty in CSV, and
+the fault does not count as covered.
+
+Two things this check cannot see:
+- **A clock stretch shorter than the target's own SCL low time** changes nothing on the bus, but
+  the FPGA counts it. At 100 kHz that is anything below 60 cycles; the campaigns here use 100 or more.
+- **The wrong Cmod bitstream.** A CAN fault on a bitstream without CAN can pass once, because
+  another counter sits at the address of `corrupt_count`. Load the top that has the campaign's
+  protocol.
 
 CAN campaigns aim at single bits of the frame that `main_multi.c` sends:
 `campaigns/can.json` has 12 scenarios, one or two per part of the frame, and `can_sweep.json`
@@ -74,5 +85,6 @@ bits. After a change to the frame in `firmware/src/can.h`, change the generator 
 **Status:** library + CLI built and self-tested against mocks (`make`). Live mode is
 implemented end to end — it needs the STM32 **run-command firmware** (send `'R'` → the
 STM32 runs one transaction and prints a `RESULT` line), which `firmware/main.c` and
-`main_i2c.c` now include. Both dry-run and the serial `RESULT` parsing are covered by
-the self-test; the live path itself is exercised on hardware.
+`main_i2c.c` now include. The self-test covers both dry-run and the serial `RESULT` parsing, and
+`test/test_live.py` runs the real CLI in live mode against a simulated FPGA and target. The check
+that the FPGA injected is newer than the last run on hardware.

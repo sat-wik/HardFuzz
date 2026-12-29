@@ -37,21 +37,24 @@ inline char proto_cmd(Protocol p) {
 }
 
 // Runs one DUT transaction by sending {protocol, 'R'} and reading back until a RESULT
-// line arrives (or a bounded number of empty reads = timeout). Works over any Transport,
-// so it can be exercised with a fake transport in tests and a real serial one on hardware.
+// line arrives. It gives up after `max_empty` reads that timed out, or after 8 KB without a
+// RESULT line. Works over any Transport, so it can be exercised with a fake transport in tests
+// and a real serial one on hardware.
 class SerialDutRunner : public DutRunner {
     Transport& t_;
-    int        max_polls_;
+    int        max_empty_;
 public:
-    explicit SerialDutRunner(Transport& t, int max_polls = 400) : t_(t), max_polls_(max_polls) {}
+    explicit SerialDutRunner(Transport& t, int max_empty = 400) : t_(t), max_empty_(max_empty) {}
 
     DutResult run(const Fault& f) override {
+        t_.flush_input();       // a late answer to the last run must not count for this one
         t_.send({(uint8_t)proto_cmd(f.proto), (uint8_t)'R'});   // select protocol + run
         std::string buf;
         uint8_t chunk[128];
-        for (int i = 0; i < max_polls_; ++i) {
+        for (int empty = 0; empty < max_empty_ && buf.size() < 8192;) {
             std::size_t n = t_.recv(chunk, sizeof chunk);
             if (n) buf.append(reinterpret_cast<char*>(chunk), n);
+            else   ++empty;
             // stop once we have a full RESULT line
             auto r = buf.find("RESULT ");
             if (r != std::string::npos && buf.find_first_of("\r\n", r) != std::string::npos)
@@ -59,7 +62,7 @@ public:
             if (n == 0 && !buf.empty() && buf.find("RESULT ") != std::string::npos)
                 return parse_result(buf);
         }
-        if (buf.find("RESULT ") != std::string::npos) return parse_result(buf);
+        if (!buf.empty()) return parse_result(buf);
         return {false, "test did not run: no answer from the DUT", false};
     }
 };

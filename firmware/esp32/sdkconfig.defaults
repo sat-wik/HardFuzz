@@ -1,16 +1,23 @@
 # HardFuzz v2 — ESP32-S3 + NimBLE peripheral, C++17 engine with exceptions.
 CONFIG_IDF_TARGET="esp32s3"
 
-# Bluetooth Low Energy (NimBLE host, peripheral role)
+# The board has an ESP32-S3-WROOM-1-N8: 8 MB flash, no PSRAM
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+
+# Bluetooth Low Energy (NimBLE host, peripheral role, one phone)
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
 CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
 CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
 CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+# The campaign JSON is parsed in this task
+CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=8192
 
-# the campaign engine's JSON parser uses exceptions
+# The campaign engine uses exceptions. The pool lets "out of memory" itself still be thrown.
 CONFIG_COMPILER_CXX_EXCEPTIONS=y
+CONFIG_COMPILER_CXX_EXCEPTIONS_EMG_POOL_SIZE=1024
 
 # native USB-Serial-JTAG console for the S3 (program/monitor over USB-C)
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

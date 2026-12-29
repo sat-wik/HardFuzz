@@ -13,6 +13,7 @@ namespace hardfuzz {
 struct Transport {
     virtual void   send(const uint8_t* p, std::size_t n) = 0;
     virtual std::size_t recv(uint8_t* p, std::size_t n) = 0;   // up to n bytes; 0 = timeout
+    virtual void   flush_input() {}                            // drop bytes received so far
     virtual ~Transport() = default;
     void send(std::initializer_list<uint8_t> b) {
         std::vector<uint8_t> v(b); send(v.data(), v.size());
@@ -93,6 +94,7 @@ public:
     std::size_t recv(uint8_t* p, std::size_t n) override {
         ssize_t k = ::read(fd_, p, n); return k > 0 ? (std::size_t)k : 0;
     }
+    void flush_input() override { tcflush(fd_, TCIFLUSH); }
 };
 }  // namespace hardfuzz
 #endif

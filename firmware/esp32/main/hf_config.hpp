@@ -1,7 +1,10 @@
 // hf_config.hpp — board pin map + BLE UUIDs for the HardFuzz v2 ESP32-S3 controller.
-// Pin numbers match gen/esp32_sheet.py (ESP32-S3-WROOM-1 IO assignments).
+// Pin numbers match hardware/hardfuzz_v1/gen/esp32_sheet.py (ESP32-S3-WROOM-1 IO assignments).
 #pragma once
+#include "driver/gpio.h"
 #include "driver/uart.h"
+#include "hal/adc_types.h"
+#include "host/ble_uuid.h"
 
 namespace hf {
 
@@ -16,28 +19,25 @@ constexpr uart_port_t DUT_UART = UART_NUM_2;
 constexpr int  DUT_TX   = 4;      // ESP IO4 -> DUT_TXD
 constexpr int  DUT_RX   = 5;      // ESP IO5 <- DUT_RXD
 constexpr int  DUT_BAUD = 115200;
+constexpr int  DUT_WAIT_MS = 2000;   // give up on a silent target; a run takes well under 100 ms
 
-constexpr int  STAT_LED = 2;      // ESP IO2 -> BLE/activity LED
-
-constexpr int  ARM_SETTLE_MS = 40;   // let the FPGA arm before running the DUT
+constexpr gpio_num_t BLE_LED   = GPIO_NUM_2;     // D50 (net ESP_STAT), on while a phone is connected
+constexpr gpio_num_t FPGA_DONE = GPIO_NUM_14;    // CDONE, high when the FPGA is configured
+constexpr adc_channel_t VREF_ADC = ADC_CHANNEL_0;   // IO1 on ADC1 (net VREF_SENSE), target VREF / 4
 
 // ---- BLE: one custom service, five characteristics (see docs/HardFuzz_v2_Standalone.md §5).
-// 128-bit UUIDs under a HardFuzz base. Replace with a registered base for production.
-// Base: 48ARDFZ-xxxx-...  (bytes little-endian for NimBLE).
-#define HF_UUID128(b2, b3) \
-    BLE_UUID128_INIT(0x66, 0x75, 0x7a, 0x7a, 0x64, 0x72, 0x61, 0x68, \
-                     0x00, 0x00, (b3), (b2), 0x00, 0x00, 0x00, 0x00)
-// service 0x0001, chars 0x0010..0x0014
-#define HF_SVC_UUID      HF_UUID128(0x00, 0x01)
-#define HF_CHR_INFO      HF_UUID128(0x00, 0x10)
-#define HF_CHR_CAMPAIGN  HF_UUID128(0x00, 0x11)
-#define HF_CHR_CONTROL   HF_UUID128(0x00, 0x12)
-#define HF_CHR_STATUS    HF_UUID128(0x00, 0x13)
-#define HF_CHR_RESULT    HF_UUID128(0x00, 0x14)
-
-// Control opcodes (first byte of a Control write)
-enum : uint8_t { CTL_START = 0x01, CTL_STOP = 0x02, CTL_SELECT = 0x03, CTL_ARM = 0x10 };
-// Status states
-enum : uint8_t { ST_IDLE = 0, ST_RUNNING = 1, ST_DONE = 2 };
+// 00000000-XXXX-0000-6861-72647a7a7566, least significant byte first as NimBLE wants it.
+// Not a registered base: replace it for production, here and in app/lib/hardfuzz_ble.dart.
+constexpr ble_uuid128_t hf_uuid(uint16_t id) {
+    return {{BLE_UUID_TYPE_128},
+            {0x66, 0x75, 0x7a, 0x7a, 0x64, 0x72, 0x61, 0x68, 0x00, 0x00,
+             (uint8_t)(id & 0xFF), (uint8_t)(id >> 8), 0x00, 0x00, 0x00, 0x00}};
+}
+inline constexpr ble_uuid128_t SVC_UUID     = hf_uuid(0x0001);
+inline constexpr ble_uuid128_t CHR_INFO     = hf_uuid(0x0010);
+inline constexpr ble_uuid128_t CHR_CAMPAIGN = hf_uuid(0x0011);
+inline constexpr ble_uuid128_t CHR_CONTROL  = hf_uuid(0x0012);
+inline constexpr ble_uuid128_t CHR_STATUS   = hf_uuid(0x0013);
+inline constexpr ble_uuid128_t CHR_RESULT   = hf_uuid(0x0014);
 
 }  // namespace hf

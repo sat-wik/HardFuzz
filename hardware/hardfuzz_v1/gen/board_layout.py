@@ -166,6 +166,10 @@ def load_parts(board, root):
             item = padnet.get((ref, pad.GetNumber()))
             if item:
                 pad.SetNet(item)
+            # KiCad's ESP32 footprint has 0.2 mm holes under the module. Some board houses charge
+            # extra below 0.3 mm, so no hole is smaller than our own vias. The pad size stays.
+            if 0 < pad.GetDrillSizeX() < pcbnew.FromMM(DRILL):
+                pad.SetDrillSize(VECTOR2I(pcbnew.FromMM(DRILL), pcbnew.FromMM(DRILL)))
         fps[ref] = fp
     return fps, nets
 

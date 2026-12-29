@@ -27,10 +27,23 @@ struct JsonValue {
 };
 
 class JsonParser {
-    const std::string& s; std::size_t i = 0;
+    const std::string& s; std::size_t i = 0; int depth = 0;
+    static constexpr int MAX_DEPTH = 8;     // a campaign needs 4; the ESP32's stack is small
 public:
     explicit JsonParser(const std::string& str) : s(str) {}
-    JsonValue parse() { skip(); JsonValue v = value(); return v; }
+    // Reads {"name": ..., "faults": [ ... ]} and hands over one fault at a time, so the whole
+    // file is never in memory as a tree: the ESP32 has no room for a long campaign that way.
+    template <class OnField, class OnFault> void campaign(OnField on_field, OnFault on_fault) {
+        skip();
+        if (peek() != '{') err("a campaign is an object");
+        members([&](const std::string& k) {
+            skip();
+            if (k == "faults" && peek() == '[') elements([&] { on_fault(value()); });
+            else                                on_field(k, value());
+        });
+        skip();
+        if (i < s.size()) err("text after the campaign");     // for example a second campaign
+    }
 private:
     void skip() { while (i < s.size() && (s[i]==' '||s[i]=='\t'||s[i]=='\n'||s[i]=='\r')) i++; }
     [[noreturn]] void err(const char* m) { throw std::runtime_error(std::string("json: ") + m); }
@@ -39,15 +52,20 @@ private:
     JsonValue value() {
         skip();
         char c = peek();
-        if (c == '{') return object();
-        if (c == '[') return array();
+        if (c == '{' || c == '[') {
+            if (++depth > MAX_DEPTH) err("nested too deep");
+            JsonValue v = c == '{' ? object() : array();
+            --depth;
+            return v;
+        }
         if (c == '"') { JsonValue v; v.type = JsonValue::Str; v.str = str_(); return v; }
         if (c == 't' || c == 'f') return boolean();
         if (c == 'n') { i += 4; return JsonValue{}; }
         return number();
     }
     std::string str_() {
-        if (peek() != '"') err("expected string"); i++;
+        if (peek() != '"') err("expected string");
+        i++;
         std::string o;
         while (i < s.size() && s[i] != '"') {
             char c = s[i++];
@@ -58,7 +76,8 @@ private:
                              case '/':o+='/';break; default:o+=e; }
             } else o += c;
         }
-        if (peek() != '"') err("unterminated string"); i++;
+        if (peek() != '"') err("unterminated string");
+        i++;
         return o;
     }
     JsonValue boolean() {
@@ -72,64 +91,87 @@ private:
         if (peek() == '-') i++;
         while (i < s.size() && (std::isdigit((unsigned char)s[i]) || s[i]=='.' ||
                s[i]=='e' || s[i]=='E' || s[i]=='+' || s[i]=='-')) i++;
+        const std::string t = s.substr(start, i - start);
+        char* end = nullptr;
         JsonValue v; v.type = JsonValue::Num;
-        v.num = std::strtod(s.substr(start, i - start).c_str(), nullptr);
+        v.num = std::strtod(t.c_str(), &end);
+        if (t.empty() || *end) err("expected a value");      // not 0, which is a valid parameter
         return v;
     }
-    JsonValue array() {
-        JsonValue v; v.type = JsonValue::Arr; i++; skip();
-        if (peek() == ']') { i++; return v; }
+    // on_element() / on_member(key) must read the value that comes next
+    template <class F> void elements(F on_element) {
+        i++; skip();
+        if (peek() == ']') { i++; return; }
         while (true) {
-            v.arr.push_back(value()); skip();
+            on_element(); skip();
             char c = peek();
             if (c == ',') { i++; continue; }
-            if (c == ']') { i++; break; }
+            if (c == ']') { i++; return; }
             err("expected , or ]");
         }
+    }
+    template <class F> void members(F on_member) {
+        i++; skip();
+        if (peek() == '}') { i++; return; }
+        while (true) {
+            skip(); std::string k = str_(); skip();
+            if (peek() != ':') err("expected :");
+            i++;
+            on_member(k); skip();
+            char c = peek();
+            if (c == ',') { i++; continue; }
+            if (c == '}') { i++; return; }
+            err("expected , or }");
+        }
+    }
+    JsonValue array() {
+        JsonValue v; v.type = JsonValue::Arr;
+        elements([&] { v.arr.push_back(value()); });
         return v;
     }
     JsonValue object() {
-        JsonValue v; v.type = JsonValue::Obj; i++; skip();
-        if (peek() == '}') { i++; return v; }
-        while (true) {
-            skip(); std::string k = str_(); skip();
-            if (peek() != ':') err("expected :"); i++;
-            v.obj.push_back({k, value()}); skip();
-            char c = peek();
-            if (c == ',') { i++; continue; }
-            if (c == '}') { i++; break; }
-            err("expected , or }");
-        }
+        JsonValue v; v.type = JsonValue::Obj;
+        members([&](const std::string& k) { v.obj.push_back({k, value()}); });
         return v;
     }
 };
 
-inline JsonValue json_parse(const std::string& s) { return JsonParser(s).parse(); }
+// One fault. It accepts either role-named params (spi: frame/bit, i2c: byte/stretch_cycles,
+// can: bit/width) or generic "a"/"b". Throws on a fault that would test something else than it
+// says: a mistyped protocol or expectation, or a number that is missing or does not fit.
+inline Fault fault_from_json(const JsonValue& e) {
+    Fault f;
+    if (auto* p = e.find("id")) f.id = p->as_str();
+    const auto bad = [&](const std::string& what) { throw std::runtime_error("fault \"" + f.id + "\": " + what); };
+    const auto number = [&](const char* name, const char* generic) {
+        const JsonValue* p = e.find(name);
+        if (!p) p = e.find(generic);
+        if (!p || p->type != JsonValue::Num || !(p->num >= 0 && p->num <= 65535) || p->num != (int)p->num)
+            bad(std::string(name) + " must be a whole number from 0 to 65535");
+        return (int)p->num;
+    };
+    if (auto* p = e.find("protocol"))
+        if (!protocol_from(p->as_str(), f.proto)) bad("unknown protocol");
+    const auto pn = f.param_names();
+    f.a = number(pn.first, "a");
+    f.b = number(pn.second, "b");
+    if (!fault_fits(f)) bad(std::string(pn.first) + " or " + pn.second + " is out of range");
+    if (auto* p = e.find("expect"))      f.expect = p->as_str();
+    if (f.expect != "detected" && f.expect != "tolerated") bad("expect must be detected or tolerated");
+    if (auto* p = e.find("requirement")) f.requirement = p->as_str();
+    return f;
+}
 
-// Build a FaultCampaign from parsed JSON. Each fault accepts either role-named params
-// (spi: frame/bit, i2c: byte/stretch_cycles, can: bit/width) or generic "a"/"b".
-inline FaultCampaign campaign_from_json(const JsonValue& j) {
+// A whole campaign from its JSON text. Throws std::exception if it cannot be read.
+inline FaultCampaign campaign_from_json(const std::string& text) {
     FaultCampaign c;
-    if (auto* n = j.find("name"))     c.name     = n->as_str();
-    if (auto* t = j.find("target"))   c.target   = t->as_str();
-    if (auto* s = j.find("standard")) c.standard = s->as_str();
-    if (auto* fs = j.find("faults")) {
-        for (auto& e : fs->arr) {
-            Fault f;
-            if (auto* p = e.find("id"))          f.id = p->as_str();
-            Protocol pr = Protocol::Spi;
-            if (auto* p = e.find("protocol"))    protocol_from(p->as_str(), pr);
-            f.proto = pr;
-            auto pn = f.param_names();
-            if (auto* p = e.find(pn.first))      f.a = p->as_int();
-            else if (auto* p = e.find("a"))      f.a = p->as_int();
-            if (auto* p = e.find(pn.second))     f.b = p->as_int();
-            else if (auto* p = e.find("b"))      f.b = p->as_int();
-            if (auto* p = e.find("expect"))      f.expect = p->as_str();
-            if (auto* p = e.find("requirement")) f.requirement = p->as_str();
-            c.faults.push_back(f);
-        }
-    }
+    JsonParser(text).campaign(
+        [&](const std::string& k, const JsonValue& v) {
+            if      (k == "name")     c.name     = v.as_str();
+            else if (k == "target")   c.target   = v.as_str();
+            else if (k == "standard") c.standard = v.as_str();
+        },
+        [&](const JsonValue& e) { c.faults.push_back(fault_from_json(e)); });
     return c;
 }
 

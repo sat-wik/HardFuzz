@@ -50,23 +50,23 @@ is new:
 |---|---|
 | `fault.hpp` (Protocol, Fault, CovKey) | ✅ ports as-is (pure data) |
 | `coverage.hpp` (CoverageTracker, coverage-guided Scheduler) | ✅ ports as-is (std containers) |
-| `campaign.hpp` (CampaignRunner, evaluate) | ✅ ports as-is |
+| `campaign.hpp` (CampaignRunner, evaluate) | ✅ ports as-is; the ESP32 also turns on `set_confirm` |
 | `reg_client.hpp` (arm → writes reg4/1/2/3/0) | ✅ ports as-is |
 | `json.hpp` (campaign parser) | ✅ ports — parse the campaign the app pushes |
-| `transport.hpp` → `SerialTransport` | 🔧 new: ESP32 UART driver to the FPGA `ctrl_regs` |
-| `dut_serial.hpp` → `SerialDutRunner` | 🔧 new: ESP32 UART to the DUT (send `{proto,'R'}`, read `RESULT`) |
+| `dut_serial.hpp` (SerialDutRunner: send `{proto,'R'}`, read `RESULT`) | ✅ ports as-is |
+| `transport.hpp` → `SerialTransport` | 🔧 new: `EspUartTransport`, for the FPGA `ctrl_regs` and for the DUT |
 | `report.hpp` (JSON build) | ✅ JSON on-device; 🔧 stream over BLE instead of writing files |
 | `report.hpp` (HTML/CSV) | ➡ moves to the **app** (renders the report, exports PDF) |
 
 Net: the fault model, coverage-guided scheduling, arming, and pass/fail evaluation run
 **identically** on the ESP32 — they were designed transport-agnostic (that's why the tests
-use a `MockTransport`). New code is two UART transports + a BLE results sink.
+use a `MockTransport`). New code is one UART transport, the BLE service, and the controller between them.
 
 ## 4. Campaign lifecycle (standalone)
 
-1. App connects over BLE, reads **Device Info** (fw version, capabilities, live `VREF`).
-2. App pushes a **campaign** (JSON) to the device, or the user selects a pre-loaded one, or
-   the device generates a coverage-guided sweep on its own.
+1. App connects over BLE, reads **Device Info** (fw version, protocols).
+2. App pushes a **campaign** (JSON) to the device. Pre-loaded campaigns and sweeps generated on
+   the device are ideas for later.
 3. App writes **Control: START**. The ESP32 runs `CampaignRunner`:
    for each fault → `arm()` the FPGA over UART → drive the DUT → read `RESULT` → evaluate.
 4. Each result streams up the **Result** characteristic as it completes (id, verdict,
@@ -76,15 +76,18 @@ use a `MockTransport`). New code is two UART transports + a BLE results sink.
 
 ## 5. BLE GATT service
 
-One custom 128-bit service. Base UUID `HF-xxxx` (assign a real 128-bit at implementation).
+One custom 128-bit service, `00000000-0001-0000-6861-72647a7a7566`. The byte layouts are in
+[ble_protocol.hpp](../firmware/esp32/main/ble_protocol.hpp) and in [app/README.md](../app/README.md).
 
 | Characteristic | Props | Payload |
 |---|---|---|
-| **Device Info** | Read | fw version, protocol caps (SPI/I2C/CAN), current `VREF`, mode |
-| **Campaign** | Write (chunked) | campaign JSON (name, target, standard, faults[]) — reassembled on device |
-| **Control** | Write | `0x01`=START, `0x02`=STOP, `0x03`=SELECT idx, `0x10`=manual arm {proto,frame,bit,…} |
-| **Status** | Notify/Read | state (idle/running/done), progress `i/N`, active fault id |
-| **Result** | Notify | per fault: `{id, expect, observed(0/1), detail}` — streamed as each completes |
+| **Device Info** | Read | text: fw version, protocols (SPI/I2C/CAN), FPGA configured or not, target `VREF` |
+| **Campaign** | Write (chunked) | campaign JSON (name, target, standard, faults[]) — reassembled on device, then a single `0x00` |
+| **Control** | Write | `0x01`=START, `0x02`=STOP, `0x10`=manual arm {proto, a u16le, b u16le} |
+| **Status** | Notify/Read | state (0 idle, 1 running, 2 done, 3 stopped early), progress `i/N`, active fault id |
+| **Result** | Notify | per fault: `[observed][pass] "id\0detail"` — streamed as each completes |
+
+A write that the device refuses (busy, no campaign, bad campaign) is answered with an ATT error.
 
 BLE throughput is a non-issue: a result is a few bytes; a 100-fault campaign is a few KB.
 Use a raised MTU (247) and notifications; results stream faster than faults execute.
@@ -93,16 +96,16 @@ Use a raised MTU (247) and notifications; results stream faster than faults exec
 
 ```
 firmware/esp32/main/
-  main.cpp                init UARTs (FPGA control, DUT) + NimBLE GATT server + engine
-  ble_service.cpp         the GATT service above; Control writes -> engine calls;
-                          Result/Status notifications
+  main.cpp                init UARTs (FPGA control, DUT), worker task, NimBLE
+  controller.hpp          what the commands do: runs CampaignRunner, stops it, disarms
+  ble_service.cpp         the GATT service above; writes -> controller, controller -> notifications
+  ble_protocol.hpp        the bytes on the air
   esp_uart_transport.hpp  Transport impl, used twice: UART1 -> FPGA ctrl_regs, UART2 -> DUT
   # reuses host/include/hardfuzz/*.hpp verbatim (fault, coverage, campaign, reg_client, json)
 ```
 
-The main loop is event-driven: a BLE **START** kicks the `CampaignRunner`; a small
-`BleResultSink` pushes each `ScenarioResult` out the Result characteristic and updates
-Status. The FPGA and DUT UARTs are the same wiring the PC used — just sourced from the ESP32.
+A BLE **START** wakes the worker task, which runs the `CampaignRunner` and hands each
+`ScenarioResult` to the BLE service. Only that task uses the UARTs. The FPGA and DUT UARTs are the same wiring the PC used — just sourced from the ESP32.
 
 ## 7. What changes on the board (from v1)
 
@@ -133,8 +136,8 @@ code-generated KiCad project.
 
 **Design only** (this doc). Foundation that already exists and carries over: the FPGA RTL,
 `ctrl_regs`, the DUT run-command firmware, and the **header-only C++17 engine** (the thing
-that makes the ESP32 port cheap). The ESP32 is on the rev B board, the firmware scaffold is in
-`firmware/esp32/` and the phone app is in `app/`. The FPGA board top level is
+that makes the ESP32 port cheap). The ESP32 is on the rev B board, the firmware is in
+`firmware/esp32/` (builds, never run on a board) and the phone app is in `app/`. The FPGA board top level is
 `rtl/hardfuzz_v1_top.v` (built and simulated). Still open: its first run and the BLE bring-up on
 hardware. The v1 board + host flow keeps working throughout — v2 is an
 additive path.

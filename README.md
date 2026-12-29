@@ -118,7 +118,7 @@ chosen bit of the MISO echo; the STM32 reads back the corrupted byte. Register m
 | W/R | reg3 | `target_bit` (0=LSB .. 7=MSB) |
 | R | 0x80 | `frame_idx[7:0]` (bytes seen since reset/clr) |
 | R | 0x81 | `frame_idx[15:8]` |
-| R | 0x82 | `flip_count` |
+| R | 0x82 | `flip_count`: flipped bits that the SPI master clocked in |
 
 UART wire protocol: `W`(0x57) addr data to write; `R`(0x52) addr to read one byte.
 E.g. to flip frame 5, bit 3: `W 01 05`, `W 02 00`, `W 03 03`, `W 00 01`.
@@ -165,7 +165,7 @@ the bus, so it stops the frame at once and the receiver normally sees a stuff er
 | W/R | reg1 | `target_bit[7:0]` (index from SOF; SOF = bit 0) |
 | W/R | reg2 | `target_bit[15:8]` |
 | W/R | reg3 | `width` (consecutive bits to force dominant; ≥6 = stuff error) |
-| R | 0x80/0x81 | `corrupt_count` lo/hi |
+| R | 0x80/0x81 | `corrupt_count` lo/hi: corruptions with the bus seen dominant |
 | R | 0x82/0x83 | `frame_count` lo/hi |
 
 Arm with `arm.py … can --bit 19 --width 1` (bit 19 is recessive in the frame that

@@ -59,6 +59,20 @@ class CampaignRunner {
     CoverageTracker&      cov_;
     Scheduler             sched_;
     std::function<void()> after_arm_;   // live: settle time so the FPGA is armed before run
+    std::function<bool(const Fault&, std::size_t)> before_;
+    std::function<void(const ScenarioResult&)>     on_result_;
+    bool                  confirm_ = false;
+
+    // Run the DUT, and make sure that this fault was armed and reached the bus meanwhile.
+    DutResult run_confirmed(const Fault& f) {
+        uint8_t before = 0, after = 0;
+        if (!reg_.confirm(f) || !reg_.injections(f.proto, before))
+            return {false, "test did not run: the FPGA did not confirm the fault", false};
+        DutResult r = dut_.run(f);
+        if (r.valid && (!reg_.injections(f.proto, after) || after == before))
+            return {false, "test did not run: no fault was injected (" + r.detail + ")", false};
+        return r;
+    }
 public:
     CampaignRunner(RegClient& r, DutRunner& d, CoverageTracker& c)
         : reg_(r), dut_(d), cov_(c) {}
@@ -68,6 +82,18 @@ public:
     // serial links, so without this the run can race ahead of the arm).
     void set_after_arm(std::function<void()> f) { after_arm_ = std::move(f); }
 
+    // Called before every scenario with its fault and the number done so far. Return false to
+    // end the campaign there; the injector is disarmed at that point.
+    void set_before(std::function<bool(const Fault&, std::size_t)> f) { before_ = std::move(f); }
+
+    // Called after every scenario.
+    void set_on_result(std::function<void(const ScenarioResult&)> f) { on_result_ = std::move(f); }
+
+    // Ask the FPGA whether each fault was armed and injected. If not, the scenario counts as
+    // "did not run". Without this, an FPGA that is missing, not configured or not wired to the
+    // bus looks like a target that rode through the fault, and "tolerated" passes.
+    void set_confirm(bool on) { confirm_ = on; }
+
     std::vector<ScenarioResult> run(const FaultCampaign& c) {
         std::vector<ScenarioResult> results;
         std::vector<std::size_t> pending;
@@ -76,6 +102,7 @@ public:
         while (!pending.empty()) {
             std::size_t bi = sched_.next(c.faults, pending, cov_);
             const Fault& f = c.faults[bi];
+            if (before_ && !before_(f, results.size())) break;
 
             ScenarioResult sr;
             sr.fault           = f;
@@ -83,12 +110,13 @@ public:
 
             reg_.arm(f);
             if (after_arm_) after_arm_();     // let the arm settle on the FPGA (live mode)
-            sr.dut = dut_.run(f);
+            sr.dut = confirm_ ? run_confirmed(f) : dut_.run(f);
             reg_.disarm();
-            cov_.mark(f);
+            if (sr.dut.valid) cov_.mark(f);   // a fault that was not injected covers nothing
 
             sr.pass = evaluate(f, sr.dut);
             results.push_back(sr);
+            if (on_result_) on_result_(sr);
             pending.erase(std::remove(pending.begin(), pending.end(), bi), pending.end());
         }
         return results;
@@ -99,7 +127,7 @@ public:
 struct Summary { int total = 0, passed = 0, failed = 0; std::size_t unique = 0; };
 inline Summary summarize(const std::vector<ScenarioResult>& rs, const CoverageTracker& cov) {
     Summary s; s.total = (int)rs.size(); s.unique = cov.unique();
-    for (auto& r : rs) (r.pass ? s.passed : s.failed)++;
+    for (auto& r : rs) if (r.ran) (r.pass ? s.passed : s.failed)++;
     return s;
 }
 

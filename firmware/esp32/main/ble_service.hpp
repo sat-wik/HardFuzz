@@ -1,30 +1,21 @@
 // ble_service.hpp — the HardFuzz GATT service (see docs/HardFuzz_v2_Standalone.md §5).
-// The app-layer (main.cpp) wires callbacks for Control/Campaign writes; the server
-// pushes Status/Result notifications back to the phone.
+// Passes the phone's writes to the Controller and the Controller's progress to the phone.
 #pragma once
-#include <cstdint>
 #include <functional>
 #include <string>
-#include "hardfuzz/campaign.hpp"      // hardfuzz::ScenarioResult
+#include "controller.hpp"
 
 namespace hf {
 
-struct BleCallbacks {
-    std::function<void()>                   on_start;      // Control: START
-    std::function<void()>                   on_stop;       // Control: STOP
-    std::function<void(const std::string&)> on_campaign;   // full campaign JSON received
-    std::function<void(const uint8_t*, std::size_t)> on_control_arm;  // Control: manual arm
-};
-
-class BleServer {
+class BleServer : public Controller::Sink {
 public:
-    void init(const BleCallbacks& cb);   // bring up NimBLE + register the GATT service
+    // Bring up NimBLE, register the service, start advertising as "HardFuzz". Call once,
+    // after nvs_flash_init(). `info` makes the text of Device Info, at every read.
+    void init(Controller& ctl, std::function<std::string()> info);
 
-    // notifications up to the app (no-ops until a client subscribes)
-    void notify_status(uint8_t state, uint16_t done, uint16_t total, const char* id);
-    void notify_result(const hardfuzz::ScenarioResult& r);
-
-    void set_info(const std::string& info);   // Device Info characteristic value
+    // Notifications to the phone; dropped while none is connected.
+    void status(uint8_t state, std::size_t done, std::size_t total, const std::string& text) override;
+    void result(const hardfuzz::ScenarioResult& r) override;
 };
 
 }  // namespace hf

@@ -50,7 +50,7 @@ inline std::string report_json(const FaultCampaign& c,
           << " \"" << pn.second << "\": " << r.fault.b << ","
           << " \"expected\": \"" << json_escape(r.fault.expect) << "\","
           << " \"observed\": \"" << json_escape(r.dut.detail) << "\","
-          << " \"fault_observed\": " << (r.dut.fault_observed ? "true" : "false") << ","
+          << " \"fault_observed\": " << (!r.ran || !r.dut.valid ? "null" : r.dut.fault_observed ? "true" : "false") << ","
           << " \"verdict\": \"" << (r.ran ? (r.pass ? "PASS" : "FAIL") : "PLANNED") << "\""
           << " }" << (i + 1 < rs.size() ? "," : "") << "\n";
     }
@@ -73,7 +73,7 @@ inline std::string report_csv(const std::vector<ScenarioResult>& rs) {
     for (const auto& r : rs) {
         o << r.fault.id << ',' << r.fault.requirement << ',' << to_string(r.fault.proto)
           << ',' << r.fault.a << ',' << r.fault.b << ',' << r.fault.expect << ','
-          << (r.dut.fault_observed ? "1" : "0") << ','
+          << (!r.ran || !r.dut.valid ? "" : r.dut.fault_observed ? "1" : "0") << ','     // empty: the test did not run
           << (r.ran ? (r.pass ? "PASS" : "FAIL") : "PLANNED") << ','
           << '"' << r.dut.detail << '"' << '\n';
     }

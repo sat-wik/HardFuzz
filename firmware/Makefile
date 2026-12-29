@@ -21,7 +21,7 @@ BIN  = $(BUILD)/$(APP).bin
 # Per-app output names, so switching APP always rebuilds (no stale fw.bin footgun).
 LDFLAGS = -T stm32f446.ld -nostdlib -Wl,--gc-sections -Wl,-Map=$(BUILD)/$(APP).map
 
-.PHONY: all test flash flash-openocd clean
+.PHONY: all test test-esp32 flash flash-openocd clean
 
 all: $(BIN)
 	@echo "built $(BIN)"
@@ -36,9 +36,11 @@ $(BIN): $(ELF)
 
 # Run the firmware on this computer against models of the STM32's registers. No board needed.
 # test_can: the CAN driver. test_targets: each whole firmware, from the host's command to RESULT.
+# test-esp32: what the ESP32 controller does with the phone's commands. Needs no ESP-IDF.
 HOSTCC ?= cc
+HOSTCXX ?= c++
 HOSTCFLAGS = -std=c11 -O1 -Wall -Wextra
-test: $(wildcard test/*.c src/*)
+test: test-esp32 $(wildcard test/*.c src/*)
 	@mkdir -p $(BUILD)
 	$(HOSTCC) $(HOSTCFLAGS) test/test_can.c -o $(BUILD)/test_can
 	./$(BUILD)/test_can
@@ -48,6 +50,12 @@ test: $(wildcard test/*.c src/*)
 	./$(BUILD)/test_main_i2c
 	$(HOSTCC) $(HOSTCFLAGS) -DFW='"../src/main_multi.c"' -DHAS_SPI -DHAS_I2C -DHAS_CAN test/test_targets.c -o $(BUILD)/test_main_multi
 	./$(BUILD)/test_main_multi
+
+test-esp32:
+	@mkdir -p $(BUILD)
+	$(HOSTCXX) -std=c++17 -O1 -Wall -Wextra -pthread -DCAMPAIGNS='"../host/campaigns"' -I../host/include \
+	  esp32/test/test_controller.cpp -o $(BUILD)/test_controller
+	./$(BUILD)/test_controller
 
 # Flash over ST-Link (the NUCLEO's onboard programmer).
 flash: $(BIN)

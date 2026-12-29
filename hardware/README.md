@@ -35,7 +35,8 @@ unit are in [../docs/HardFuzz_v2_BringUp.md](../docs/HardFuzz_v2_BringUp.md).
 Title "HardFuzz v1 rev B". Six sheets, 182 parts, 270 nets. The board is 100 x 80 mm with 4
 layers (signal / GND / +3V3 / signal), placed and routed by script. Before ordering, run the DRC
 as described in [the bring-up checklist](../docs/HardFuzz_v2_BringUp.md): it must give 0 errors
-and 0 unconnected items. Warnings about silkscreen over the board edge are expected.
+and 0 unconnected items. Warnings about silkscreen over the board edge are expected, and one
+that U12's footprint differs from the library (its ground holes are 0.3 mm, not 0.2 mm).
 
 The FPGA top level for this pinout is [rtl/hardfuzz_v1_top.v](../rtl/hardfuzz_v1_top.v). It fits
 the FPGA, meets 12 MHz with every pin as routed, and passes simulation. It has not run on a board.

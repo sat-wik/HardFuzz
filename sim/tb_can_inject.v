@@ -28,7 +28,8 @@ module tb_can_inject;
     // wired-AND CAN bus (dominant 0 wins): bus = bfm_tx AND fpga_txd
     reg  bfm_tx = 1'b1;          // recessive idle
     wire fpga_txd;
-    wire can_bus = bfm_tx & fpga_txd;
+    reg  txd_wired = 1'b1;
+    wire can_bus = bfm_tx & (fpga_txd | ~txd_wired);
 
     always #(CLK_PERIOD_NS/2.0) clk = ~clk;
 
@@ -147,12 +148,27 @@ module tb_can_inject;
             errors = errors + 1;
         end else $display("PASS: corrupt_count = %0d", rd);
 
+        // ---- run 3: TXD does not reach the bus: every recessive bit stays, nothing counts ----
+        txd_wired = 1'b0;
+        reg_write(8'd3, 8'd1);
+        for (i = 1; i < 30; i = i + 1) if (bit_val(i)) begin
+            reg_write(8'd1, i[7:0]); idle_bits(20); send_frame;
+        end
+        fork
+            begin uart_send(8'h52); uart_send(8'h80); end
+            uart_recv(rd);
+        join
+        if (rd !== 8'd2) begin
+            $display("FAIL: corrupt_count = %0d with TXD open, expected still 2", rd);
+            errors = errors + 1;
+        end else $display("PASS: with TXD open nothing is counted");
+
         if (errors == 0) $display("ALL TESTS PASSED");
         else             $display("%0d TEST(S) FAILED", errors);
         $finish;
     end
 
     initial begin
-        #20_000_000; $display("TIMEOUT"); $finish;
+        #40_000_000; $display("TIMEOUT"); $finish;
     end
 endmodule

@@ -44,6 +44,18 @@ struct Fault {
     }
 };
 
+// Can the FPGA inject exactly this fault? Its registers would cut a larger number down, and
+// then something else is tested than the report says.
+inline bool fault_fits(const Fault& f) {
+    const auto in = [](int v, int lo, int hi) { return v >= lo && v <= hi; };
+    switch (f.proto) {
+        case Protocol::Spi: return in(f.a, 0, 65535) && in(f.b, 0, 7);
+        case Protocol::I2c: return in(f.a, 0, 255)   && in(f.b, 1, 65535);
+        case Protocol::Can: return in(f.a, 0, 65535) && in(f.b, 1, 255);
+    }
+    return false;
+}
+
 // Coverage tuple — (protocol, address/frame/byte/bit, bit-position/width/stretch).
 // This is the plan's (protocol, address, opcode, bit-position) space, projected onto
 // the two parameters each injector actually takes.
