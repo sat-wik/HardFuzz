@@ -1,30 +1,62 @@
-// store.dart — tiny shared state (no extra deps) + preset campaigns.
+// store.dart — shared state: the connection to the board, and the latest run.
+import 'package:flutter/foundation.dart';
 import 'hardfuzz_ble.dart';
 import 'models.dart';
 
-class Store {
+class Store extends ChangeNotifier {
   static final Store i = Store._();
   Store._();
 
-  final HardFuzzBle ble = HardFuzzBle();
-  Campaign? campaign;                 // the one being run
-  final List<FaultResult> results = [];
-  String deviceInfo = '';
-}
+  // Listens from connect() on, not only while a screen is open: results come once.
+  late final ble = HardFuzzBle(
+    onStatus: (s) {
+      run?.onStatus(s);
+      notifyListeners();
+    },
+    onResult: (r) {
+      run?.results.add(r);
+      notifyListeners();
+    },
+    onDisconnected: _disconnected,
+  );
 
-/// Preset campaigns (mirror host/campaigns/*.json).
-final presets = <Campaign>[
-  const Campaign('Mixed SPI + I2C', 'STM32F446 + multi_inject_top', 'IEC 61508', [
-    Fault('SPI-f5-b3', 'spi', 5, 3, requirement: 'SR-SPI-01'),
-    Fault('I2C-b2-timeout', 'i2c', 2, 60000, requirement: 'SR-I2C-01'),
-    Fault('SPI-f2-b7', 'spi', 2, 7, requirement: 'SR-SPI-02'),
-    Fault('I2C-b1-slow', 'i2c', 1, 6000, requirement: 'SR-I2C-02'),
-    Fault('SPI-f7-b0', 'spi', 7, 0, requirement: 'SR-SPI-03'),
-    Fault('I2C-b3-tol', 'i2c', 3, 100, expect: 'tolerated', requirement: 'SR-I2C-03'),
-  ]),
-  Campaign('SPI bit-flip sweep', 'STM32F446 SPI', 'ISO 26262', [
-    for (var frame = 1; frame <= 8; frame++)
-      for (var bit = 0; bit < 8; bit += 2)
-        Fault('SPI-f$frame-b$bit', 'spi', frame, bit, requirement: 'SR-SPI-SWEEP'),
-  ]),
-];
+  bool connected = false;
+  String deviceInfo = '';
+  Run? run;
+
+  Future<void> connect(String deviceId) async {
+    await ble.connect(deviceId);
+    connected = true;
+    await refreshInfo();
+  }
+
+  Future<void> disconnect() async {
+    await ble.disconnect();
+    _disconnected();
+  }
+
+  void _disconnected() {
+    connected = false;
+    run?.onDisconnected();
+    notifyListeners();
+  }
+
+  Future<void> refreshInfo() async {
+    deviceInfo = await ble.readInfo();
+    notifyListeners();
+  }
+
+  Future<void> pushAndStart(Campaign c) async {
+    await refreshInfo();
+    await ble.pushCampaign(c);
+    run = Run(c); // before START: the first notification can overtake the answer to it
+    try {
+      await ble.start();
+    } catch (_) {
+      run = null;
+      rethrow;
+    } finally {
+      notifyListeners();
+    }
+  }
+}

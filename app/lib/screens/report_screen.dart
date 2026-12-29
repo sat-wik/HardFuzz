@@ -1,93 +1,88 @@
 // report_screen.dart — evidence summary + traceability table + PDF export.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
-import 'package:pdf/pdf.dart';
-import '../store.dart';
 import '../models.dart';
 import '../report.dart';
+import '../store.dart';
+import 'run_screen.dart' show verdictColor;
 
 class ReportScreen extends StatelessWidget {
-  const ReportScreen({super.key});
+  final Run run;
+  const ReportScreen({super.key, required this.run});
+
+  Future<void> _exportPdf(BuildContext context) async {
+    try {
+      await Printing.sharePdf(
+          bytes: await Report(run).toPdf(), filename: 'hardfuzz-${run.started.millisecondsSinceEpoch}.pdf');
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final campaign = Store.i.campaign!;
-    final results = Store.i.results;
-    final byId = {for (final f in campaign.faults) f.id: f};
-    final passed = results.where((r) => r.pass).length;
-    final failed = results.length - passed;
-
-    Future<void> exportPdf() async {
-      final html = buildHtmlReport(campaign, results);
-      final bytes = await Printing.convertHtml(format: PdfPageFormat.a4, html: html);
-      await Printing.sharePdf(bytes: bytes, filename: '${campaign.name}.pdf');
-    }
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Report'), actions: [
-        IconButton(icon: const Icon(Icons.ios_share), onPressed: exportPdf),
-      ]),
-      body: ListView(children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(campaign.name, style: Theme.of(context).textTheme.titleLarge),
-            Text('${campaign.target} · ${campaign.standard}',
-                style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 16),
-            Row(children: [
-              _kpi(context, 'Total', '${results.length}', Colors.black87),
-              _kpi(context, 'Passed', '$passed', Colors.green),
-              _kpi(context, 'Failed', '$failed', Colors.red),
-            ]),
-          ]),
-        ),
-        const Divider(height: 1),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            columns: const [
-              DataColumn(label: Text('Scenario')),
-              DataColumn(label: Text('Requirement')),
-              DataColumn(label: Text('Expect')),
-              DataColumn(label: Text('Observed')),
-              DataColumn(label: Text('Verdict')),
-            ],
-            rows: [
-              for (final r in results)
-                DataRow(cells: [
-                  DataCell(Text(r.id)),
-                  DataCell(Text(byId[r.id]?.requirement ?? '')),
-                  DataCell(Text(byId[r.id]?.expect ?? '')),
-                  DataCell(Text(r.observed ? 'detected' : 'not detected')),
-                  DataCell(Text(r.pass ? 'PASS' : 'FAIL',
-                      style: TextStyle(
-                          color: r.pass ? Colors.green : Colors.red,
-                          fontWeight: FontWeight.bold))),
+    final text = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: Store.i, // the last result can arrive after the status that ends the run
+      builder: (context, _) {
+        final report = Report(run);
+        return Scaffold(
+          appBar: AppBar(title: const Text('Report')),
+          body: ListView(children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(run.campaign.name, style: text.titleLarge),
+                Text('${run.campaign.target} · ${run.campaign.standard}', style: text.bodySmall),
+                if (report.warning.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(report.warning,
+                        style: TextStyle(color: verdictColor(Verdict.fail), fontWeight: FontWeight.bold)),
+                  ),
+                const SizedBox(height: 16),
+                Wrap(spacing: 28, children: [
+                  _kpi(text, 'Planned', report.rows.length, null),
+                  _kpi(text, 'Passed', report.count(Verdict.pass), verdictColor(Verdict.pass)),
+                  _kpi(text, 'Failed', report.count(Verdict.fail), verdictColor(Verdict.fail)),
+                  _kpi(text, 'Not run', report.count(Verdict.notRun), verdictColor(Verdict.notRun)),
                 ]),
-            ],
+              ]),
+            ),
+            const Divider(height: 1),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columns: [for (final h in Report.headers) DataColumn(label: Text(h))],
+                rows: [
+                  for (final r in report.rows)
+                    DataRow(cells: [
+                      for (final (i, cell) in Report.cells(r).indexed)
+                        DataCell(Text(cell,
+                            style: i == Report.headers.length - 1
+                                ? TextStyle(color: verdictColor(r.verdict), fontWeight: FontWeight.bold)
+                                : null)),
+                    ]),
+                ],
+              ),
+            ),
+            const SizedBox(height: 88), // room for the button
+          ]),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => _exportPdf(context),
+            icon: const Icon(Icons.picture_as_pdf),
+            label: const Text('Export PDF'),
           ),
-        ),
-      ]),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: exportPdf,
-        icon: const Icon(Icons.picture_as_pdf),
-        label: const Text('Export PDF'),
-      ),
+        );
+      },
     );
   }
 
-  Widget _kpi(BuildContext context, String label, String value, Color color) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 28),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        Text(value,
-            style: Theme.of(context)
-                .textTheme
-                .headlineSmall
-                ?.copyWith(color: color, fontWeight: FontWeight.bold)),
-      ]),
-    );
+  Widget _kpi(TextTheme text, String label, int value, Color? color) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: text.bodySmall),
+      Text('$value', style: text.headlineSmall?.copyWith(color: color, fontWeight: FontWeight.bold)),
+    ]);
   }
 }

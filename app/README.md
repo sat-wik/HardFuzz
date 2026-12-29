@@ -5,29 +5,30 @@ a campaign, watch results stream in live, and export the evidence report. It tal
 ESP32-S3 controller ([firmware/esp32/](../firmware/esp32/)); see
 [docs/HardFuzz_v2_Standalone.md](../docs/HardFuzz_v2_Standalone.md) for the whole picture.
 
-**This is a scaffold** of the core — the BLE client, the notification decoders (byte-matched
-to the firmware), the data models, and the report generator. The Flutter UI widgets are
-described below but not yet built.
+**State:** `flutter analyze` finds nothing (Flutter 3.50.4), and the unit and widget tests in `test/`
+pass. The app has **never been built for a phone** or talked to a board.
 
-## Stack
+## Layout
 
-Flutter/Dart — one codebase for iOS + Android. `flutter_reactive_ble` for BLE central,
-`printing` for PDF export.
+Flutter/Dart, one codebase for iOS + Android. `flutter_reactive_ble` is the BLE central, `pdf`
+writes the report and `printing` shares it.
 
 ```
 app/
   pubspec.yaml
   lib/
     main.dart          app entry (MaterialApp)
-    store.dart         tiny shared state + preset campaigns
-    models.dart        data models + the Status/Result decoders (match ble_service.cpp)
+    models.dart        campaigns, the Status/Result decoders, one run, refusal codes
+    presets.dart       built-in campaigns, the same faults as host/campaigns/*.json
+    report.dart        the evidence report: rows, verdicts, PDF
     hardfuzz_ble.dart  BLE client: scan/connect, subscribe, push campaign, control
-    report.dart        HTML/PDF evidence report (mirrors host report.hpp)
+    store.dart         shared state: the connection and the latest run
     screens/
-      connect_screen.dart    scan + connect
-      campaign_screen.dart   pick a preset, Push & Run
-      run_screen.dart        live progress + streaming results
-      report_screen.dart     KPIs + traceability table + Export PDF
+      connect_screen.dart    permissions, scan, connect
+      campaign_screen.dart   Device Info, pick a preset, Push & Run
+      run_screen.dart        live progress, streaming results, Stop
+      report_screen.dart     summary, traceability table, Export PDF
+  test/                decoders, presets against host/campaigns/, report, screens
 ```
 
 ## GATT contract
@@ -36,53 +37,52 @@ Service `00000000-0001-0000-6861-72647a7a7566` (from `firmware/.../hf_config.hpp
 
 | Char | UUID suffix | Op | Payload |
 |---|---|---|---|
-| Info | `…0010` | Read | device info string |
+| Info | `…0010` | Read | device info string, ends with the state of FPGA and `VREF` |
 | Campaign | `…0011` | Write | campaign JSON, chunked; a single `0x00` byte ends it |
-| Control | `…0012` | Write | `[opcode]` — `0x01` START, `0x02` STOP, `0x10` ARM `{proto,a,b}` |
-| Status | `…0013` | Notify | `[state][done:u16le][total:u16le][id]` |
+| Control | `…0012` | Write | `[opcode]` — `0x01` START, `0x02` STOP, `0x10` ARM `{proto,a:u16le,b:u16le}` |
+| Status | `…0013` | Read, Notify | `[state][done:u16le][total:u16le][id]` |
 | Result | `…0014` | Notify | `[observed][pass] "id\0detail"` |
 
-The decoders in [`models.dart`](lib/models.dart) (`CampaignStatus.decode`,
-`FaultResult.decode`) match those byte layouts exactly — the one place the app and firmware
-must agree.
+States: 0 idle, 1 running, 2 done, 3 stopped early. The decoders in
+[`models.dart`](lib/models.dart) must match
+[`ble_protocol.hpp`](../firmware/esp32/main/ble_protocol.hpp). The board answers a write that it
+refuses with an ATT error; the codes are in
+[firmware/esp32/README.md](../firmware/esp32/README.md). The app does not use ARM.
 
-## Flow
+## What the report claims
 
-1. **Connect** — `scan()` filters on the service UUID; `connect()` negotiates a 247-byte MTU
-   and subscribes to Status + Result. `readInfo()` shows fw version + supported protocols.
-2. **Configure** — build a `Campaign` (name, target, standard, faults) or load a preset;
-   `pushCampaign()` chunks the JSON up to the device (the same format `campaign_from_json`
-   parses on the ESP32).
-3. **Run** — `start()`. Status notifications drive a progress bar (`done/total`); each
-   Result notification appends a row (id, verdict, detail) live.
-4. **Report** — on `state == done`, `buildHtmlReport()` joins the results with the campaign
-   (for requirement/expect traceability) and renders the IEC 61508 / ISO 26262 evidence
-   report; `printing` exports it to PDF — the auditor deliverable.
+Its rows are the planned faults, not the results that arrived. A test has one of three verdicts:
 
-## Screens (to build)
+- **PASS / FAIL**: the target answered, and did or did not do what the requirement demands.
+- **NOT RUN**: the board says "test did not run", or no result arrived. This is no evidence about the
+  target, so "Observed" stays empty.
 
-- **Connect** — device list (scan), tap to connect, show Device Info.
-- **Campaign** — pick a preset or edit faults; "Push & Run".
-- **Run** — progress bar + a live-updating results list (green/red per fault).
-- **Report** — summary KPIs + traceability table; "Export PDF" / "Share".
+If the campaign was stopped, the connection was lost, or any test did not run, the report starts
+with a red **INCOMPLETE** line. A lost connection cannot be resumed: the board stops the campaign.
 
-## What's real vs. TODO
-
-| Piece | State |
-|---|---|
-| Status/Result decoders (`models.dart`) | ✅ byte-matched to `ble_service.cpp` |
-| BLE client (`hardfuzz_ble.dart`) — scan/connect/subscribe/push/control | ✅ scaffolded against `flutter_reactive_ble` |
-| Campaign JSON encoder | ✅ matches `campaign_from_json` / `host/campaigns/*.json` |
-| Report generator (`report.dart`) | ✅ HTML mirroring `report.hpp`; PDF via `printing` |
-| Flutter UI (4 screens: connect / campaign / run / report) | ✅ built — wired to the BLE client + streams |
-| On-device BLE bring-up | ⚠️ needs the ESP32 firmware running (pairs with its NimBLE TODO) |
-| iOS/Android BLE permissions (Info.plist / AndroidManifest) | ⚠️ add before running on a device |
-| `flutter create .` platform folders (android/ ios/) | ⚠️ generate locally (not committed) |
-
-## Build (once the UI exists)
+## Build
 
 ```bash
 cd app
+flutter create --empty --platforms=android,ios .     # generates android/ and ios/, not in git
 flutter pub get
-flutter run          # on a physical device — BLE needs real hardware
+flutter analyze && flutter test
+flutter run                                          # on a real phone: BLE does not work in a simulator
+```
+
+After `flutter create`, add the Bluetooth permissions. Android, in
+`android/app/src/main/AndroidManifest.xml`, above `<application`:
+
+```xml
+<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />
+```
+
+iOS, in `ios/Runner/Info.plist`:
+
+```xml
+<key>NSBluetoothAlwaysUsageDescription</key>
+<string>HardFuzz connects to the fault-injection board over Bluetooth.</string>
 ```

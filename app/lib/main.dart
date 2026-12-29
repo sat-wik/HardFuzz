@@ -1,5 +1,5 @@
 // main.dart — HardFuzz v2 app entry.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'screens/connect_screen.dart';
 
 void main() => runApp(const HardFuzzApp());
