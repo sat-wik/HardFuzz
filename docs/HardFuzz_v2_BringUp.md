@@ -63,6 +63,11 @@ python3 gen/export_fab.py        # gerbers, drill, positions, BOM, assembly draw
       so it needs a stencil and hot air or reflow. Leave **J8** unfitted (fallback programming
       header). U14 must be the SN74CBTLV3125 bus switch, not a 74LVC125 buffer. Do not swap U6
       (TLV62569) and U7 (TLV62566): the package is the same, but pin 1 is not.
+- [ ] Ten parts have no printed number: C33, C43, C60, C73, C96, C97, R22, R34, R45 and R46. Find
+      them on `build/fab/hardfuzz_v1_assembly.pdf`, zoomed in on a screen: the numbers are too small
+      on an A4 print. Do not swap R45 (7.5k, directly above R40) and R40 (4.7k): they set the reset
+      voltage of U2. The LEDs are printed by function: D1 `PWR`, D42 `BEAT`, D43 `ARM`, D40 `DONE`,
+      D50 `BLE`.
 - [ ] Fit no shunts on **JP1** yet.
 - **Done when:** a populated board with no visible shorts.
 

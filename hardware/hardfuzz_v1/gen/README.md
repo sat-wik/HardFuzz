@@ -93,5 +93,18 @@ unconnected items. Warnings about silkscreen over the board edge are expected, a
 footprint differs from the library: `board_layout.py` widens any hole under 0.3 mm to 0.3 mm, the size
 of our vias. Some board houses charge extra below that.
 
+No label is under 1.0 mm high, because JLCPCB says smaller text may not be readable. The fixed labels
+are in the `LABELS` table in `finish_board.py`, the pin tables on the back in `pin_tables()`, and the
+part numbers find their own places. `NO_ROOM` lists ten parts that have no label. If the script
+reports `NO PLACE FOUND`, another part has lost its number: move something, or add it to `NO_ROOM`
+and to the bring-up checklist.
+
+To redo only the labels on a finished board (text edited by hand is replaced), then the factory files:
+
+```bash
+(cd gen && $KPY -c "import finish_board; finish_board.relabel()")
+python3 gen/export_fab.py
+```
+
 `kigen_pcb.py`, `pcb_layout.py` and `place_board.py` are superseded and refuse to run, because
 they would overwrite the routed board.
