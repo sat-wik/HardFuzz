@@ -89,8 +89,13 @@ module frame_corrupt #(
                 end
             end
 
-            fd_d <= force_dominant;
-            if (force_dominant & ~fd_d) corrupt_count <= corrupt_count + 16'd1;
+            // Count a window once the bus is seen dominant in it. Our own drive is no proof: TXD
+            // may be open, or the transceiver silent. Late in the bit, because of the loop delay.
+            if (!force_dominant) fd_d <= 1'b0;
+            else if (!fd_d && !rx_s && phase == (3*TQ)/4) begin
+                fd_d          <= 1'b1;
+                corrupt_count <= corrupt_count + 16'd1;
+            end
         end
     end
 endmodule

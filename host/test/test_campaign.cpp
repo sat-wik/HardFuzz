@@ -4,6 +4,7 @@
 #include "hardfuzz/campaign.hpp"
 #include "hardfuzz/report.hpp"
 #include "hardfuzz/dut_serial.hpp"
+#include "hardfuzz/json.hpp"
 #include <cstdio>
 #include <deque>
 #include <string>
@@ -172,6 +173,71 @@ int main() {
         DutResult dr = sdr.run(Fault{});
         check(dr.fault_observed && dr.detail == "I2C stretch fault",
               "SerialDutRunner sends 'R' and parses the RESULT line");
+    }
+
+    // ---- 5. reading a campaign: one fault at a time, and nothing that would test something else ----
+    {
+        const auto load = [](const std::string& s) { try { campaign_from_json(s); return true; } catch (const std::exception&) { return false; } };
+        const auto fault = [&](const std::string& s) { return load("{\"name\":\"n\",\"faults\":[" + s + "]}"); };
+        const FaultCampaign k = campaign_from_json(
+            " {\"name\":\"n\", \"extra\":[1,{\"x\":null}], \"faults\":[{\"id\":\"A\",\"protocol\":\"i2c\",\"byte\":2,\"stretch_cycles\":60000,"
+            "\"expect\":\"tolerated\",\"requirement\":\"R\"},{\"id\":\"B\",\"protocol\":\"can\",\"a\":300,\"b\":6}], \"target\":\"t\", \"standard\":\"s\"}\n");
+        check(k.name == "n" && k.target == "t" && k.standard == "s" && k.faults.size() == 2 && k.faults[0].proto == Protocol::I2c &&
+              k.faults[0].a == 2 && k.faults[0].b == 60000 && k.faults[0].expect == "tolerated" && k.faults[0].requirement == "R" &&
+              k.faults[1].proto == Protocol::Can && k.faults[1].a == 300 && k.faults[1].b == 6 && k.faults[1].expect == "detected",
+              "a campaign is read, with named and generic parameters");
+        check(fault("{\"protocol\":\"spi\",\"a\":65535,\"b\":7}") && fault("{\"protocol\":\"i2c\",\"a\":255,\"b\":65535}") &&
+              fault("{\"protocol\":\"can\",\"a\":0,\"b\":255}"), "the largest values the FPGA takes are accepted");
+        bool refused = true;
+        for (const char* s : {"{\"protocol\":\"CAN\",\"a\":1,\"b\":1}", "{\"protocol\":\"spi\",\"a\":1,\"b\":8}", "{\"protocol\":\"spi\",\"a\":-1,\"b\":1}",
+                              "{\"protocol\":\"spi\",\"a\":65536,\"b\":1}", "{\"protocol\":\"spi\",\"a\":1e30,\"b\":1}", "{\"protocol\":\"spi\",\"a\":1.5,\"b\":1}",
+                              "{\"protocol\":\"spi\",\"a\":,\"b\":1}", "{\"protocol\":\"spi\",\"a\":1-1,\"b\":1}", "{\"protocol\":\"spi\",\"a\":\"5\",\"b\":1}", "{\"protocol\":\"spi\",\"a\":5}", "{\"protocol\":\"i2c\",\"a\":256,\"b\":1}",
+                              "{\"protocol\":\"i2c\",\"a\":1,\"b\":0}", "{\"protocol\":\"i2c\",\"a\":1,\"b\":65600}", "{\"protocol\":\"can\",\"a\":1,\"b\":256}",
+                              "{\"protocol\":\"can\",\"a\":1,\"b\":0}", "{\"protocol\":\"spi\",\"a\":1,\"b\":1,\"expect\":\"tolerate\"}"})
+            if (fault(s)) { refused = false; std::printf("  accepted: %s\n", s); }
+        check(refused, "a typo or a number the FPGA would cut down is refused, not run as another fault");
+        check(!load("{\"faults\":[]}{\"faults\":[]}") && !load("[]") && !load(""), "two campaigns in a row, a list and nothing are refused");
+        check(load("{\"x\":[[[[[[[1]]]]]]]}") && !load("{\"x\":[[[[[[[[[1]]]]]]]]]}") && !load("{\"x\":" + std::string(100000, '[')),
+              "nesting is limited");
+    }
+
+    // ---- 6. set_confirm: a fault that was not armed, or not injected, is not evidence ----
+    {
+        struct Counting : MockTransport { bool dead = false; std::size_t recv(uint8_t* p, std::size_t n) override { return dead ? 0 : MockTransport::recv(p, n); } } fpga;
+        int runs = 0; bool wired = true;
+        MockDut dut2([&](const Fault& f) -> DutResult { ++runs; fpga.status[f.proto == Protocol::Spi ? 2 : f.proto == Protocol::I2c ? 1 : 0] += wired; return {false, "clean"}; });
+        FaultCampaign t; for (Protocol p : {Protocol::Spi, Protocol::I2c, Protocol::Can}) t.faults.push_back({to_string(p), p, 1, 1, "tolerated", ""});
+        const auto passed = [&](bool confirm) {
+            RegClient r(fpga); CoverageTracker v; CampaignRunner cr(r, dut2, v); cr.set_confirm(confirm);
+            int n = 0; runs = 0; for (auto& x : cr.run(t)) n += x.pass; return n;
+        };
+        check(passed(true) == 3 && runs == 3, "confirm: tolerated faults that were injected pass, for all three protocols");
+        wired = false;
+        check(passed(true) == 0 && runs == 3, "confirm: nothing injected, nothing passes");
+        fpga.dead = true;
+        check(passed(true) == 0 && runs == 0, "confirm: an FPGA that does not answer passes nothing, and the DUT is not run");
+        check(passed(false) == 3, "without confirm these would all have passed");
+    }
+
+    // ---- 7. a late answer from the DUT does not count for the next fault ----
+    {
+        struct Late : FakeDut { using FakeDut::FakeDut; void flush_input() override { out.clear(); } } late("RESULT 0 clean\r\n");
+        for (char ch : std::string("RESULT 1 from the last run\r\n")) late.out.push_back(ch);
+        SerialDutRunner sr(late);
+        check(sr.run(Fault{}).detail == "clean", "SerialDutRunner drops what came before its own request");
+
+        // one byte per read, more reads than max_empty: a slow line is not a silent target
+        struct Slow : Transport {
+            std::string text; std::size_t i = 0;
+            void send(const uint8_t*, std::size_t) override { i = 0; }
+            std::size_t recv(uint8_t* p, std::size_t) override { if (i >= text.size()) return 0; *p = (uint8_t)text[i++]; return 1; }
+        } slow;
+        slow.text = std::string(300, '.') + "\r\nRESULT 1 seen\r\n";
+        SerialDutRunner few(slow, 2);
+        check(few.run(Fault{}).fault_observed, "SerialDutRunner reads an answer that comes byte by byte");
+        slow.text = std::string(100000, '.');
+        const DutResult babble = few.run(Fault{});
+        check(!babble.valid && slow.i < 9000, "SerialDutRunner gives up on output without a RESULT line");
     }
 
     std::printf(errors ? "\n%d TEST(S) FAILED\n" : "\nALL TESTS PASSED\n", errors);

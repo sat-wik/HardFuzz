@@ -86,7 +86,7 @@ module multi_inject_core #(
     assign      sel_spi  = (protocol == 2'd0);
 
     // ---- SPI injector -------------------------------------------------------
-    wire        miso_clean, spi_flip;
+    wire        miso_clean, spi_flip, spi_bit_taken;
     wire [2:0]  spi_bit_num;
     wire [15:0] spi_frame_idx;
     wire [15:0] spi_target_frame = {regs_flat[8*2 +: 8], regs_flat[8*1 +: 8]};
@@ -96,7 +96,7 @@ module multi_inject_core #(
         .clk(clk), .rst(rst),
         .sclk(spi_sclk), .cs_n(spi_cs_n), .mosi(spi_mosi),
         .miso_bit(miso_clean), .rx_data(), .rx_valid(),
-        .frame_idx(spi_frame_idx), .bit_num(spi_bit_num),
+        .frame_idx(spi_frame_idx), .bit_num(spi_bit_num), .bit_taken(spi_bit_taken),
         .clr_frame(clr & sel_spi));
     bitflip_inj u_bf (
         .enable(enable & sel_spi),
@@ -151,14 +151,15 @@ module multi_inject_core #(
     assign armed = enable;
 
     // ---- counters (per protocol) --------------------------------------------
-    reg [7:0]  flip_count = 8'd0;   reg flip_d = 1'b0;
+    // flip_count counts flipped bits that the master clocked in. The level on MISO alone is not
+    // enough: it also changes after the last clock of a transfer, where nobody reads it.
+    reg [7:0]  flip_count = 8'd0;
     reg [15:0] stretch_count = 16'd0; reg str_d = 1'b0;
     always @(posedge clk) begin
         if (rst || clr) begin
-            flip_count <= 8'd0; flip_d <= 1'b0; stretch_count <= 16'd0; str_d <= 1'b0;
+            flip_count <= 8'd0; stretch_count <= 16'd0; str_d <= 1'b0;
         end else begin
-            flip_d <= spi_flip;
-            if (spi_flip & ~flip_d) flip_count <= flip_count + 8'd1;
+            if (spi_flip & spi_bit_taken) flip_count <= flip_count + 8'd1;
             str_d <= i2c_stretching;
             if (i2c_stretching & ~str_d) stretch_count <= stretch_count + 16'd1;
         end

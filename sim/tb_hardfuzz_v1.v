@@ -308,6 +308,20 @@ module tb_hardfuzz_v1;
         reg_read(8'h82, d2); reg_read(8'h01, d1);
         check(d2 === 8'd1 && d1 === 8'd5, "FT2232 UART: reads what the ESP32 armed");
 
+        use_ft = 1'b0;
+        // flip_count: once per flip that the target clocks in, whatever the bit; a frame that
+        // the target never sends counts nothing (the transfer has frames 0 to 7)
+        reg_read(8'h82, d0);
+        for (i = 0; i < 8; i = i + 1) begin
+            arm(8'd0, i[7:0], 8'd0, 8'd7 - i[7:0]); spi_xfer; reg_read(8'h82, d1);
+            check(d1 === d0 + 8'd1, "SPI: flip_count rises by one for every frame and bit");
+            d0 = d1;
+        end
+        arm(8'd0, 8'd8, 8'd0, 8'd7); spi_xfer; arm(8'd0, 8'd8, 8'd0, 8'd0); spi_xfer;
+        reg_read(8'h82, d1);
+        check(d1 === d0, "SPI: a frame after the end of the transfer does not count");
+        arm(8'd0, 8'd5, 8'd0, 8'd3);
+
         // ===== the other buses see nothing while SPI is live and armed =====
         // (the monitors check that no line is driven)
         i2c_xfer;

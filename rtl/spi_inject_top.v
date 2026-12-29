@@ -68,7 +68,7 @@ module spi_inject_top #(
     wire        clr_frame    = wr_stb & (wr_addr == 8'd0) & wr_data[1];
 
     // ---- SPI slave + injector ----------------------------------------------
-    wire        miso_clean, miso_inj, flip_active;
+    wire        miso_clean, miso_inj, flip_active, bit_taken;
     wire [2:0]  bit_num;
     wire [15:0] frame_idx;
     wire [7:0]  spi_rx_data; wire spi_rx_valid;
@@ -78,7 +78,7 @@ module spi_inject_top #(
         .sclk(spi_sclk), .cs_n(spi_cs_n), .mosi(spi_mosi),
         .miso_bit(miso_clean),
         .rx_data(spi_rx_data), .rx_valid(spi_rx_valid),
-        .frame_idx(frame_idx), .bit_num(bit_num),
+        .frame_idx(frame_idx), .bit_num(bit_num), .bit_taken(bit_taken),
         .clr_frame(clr_frame));
 
     bitflip_inj u_inj (
@@ -92,15 +92,11 @@ module spi_inject_top #(
     assign spi_miso = (spi_cs_n == 1'b0) ? miso_inj : 1'bz;
     assign trig_out = flip_active;
 
-    // ---- injection counter (rising edges of flip_active) --------------------
+    // ---- injection counter: flipped bits that the master clocked in ---------
     reg [7:0] flip_count = 8'h00;
-    reg       flip_d     = 1'b0;
     always @(posedge sysclk) begin
-        if (rst) begin flip_count <= 8'h00; flip_d <= 1'b0; end
-        else begin
-            flip_d <= flip_active;
-            if (flip_active & ~flip_d) flip_count <= flip_count + 8'd1;
-        end
+        if (rst)                          flip_count <= 8'h00;
+        else if (flip_active & bit_taken) flip_count <= flip_count + 8'd1;
     end
 
     always @(*) begin

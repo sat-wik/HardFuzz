@@ -36,7 +36,7 @@ static std::string read_file(const std::string& path) {
 static bool load(const std::string& file, FaultCampaign& c) {
     std::string txt = read_file(file);
     if (txt.empty()) { std::fprintf(stderr, "error: cannot read %s\n", file.c_str()); return false; }
-    try { c = campaign_from_json(json_parse(txt)); }
+    try { c = campaign_from_json(txt); }
     catch (const std::exception& e) { std::fprintf(stderr, "error: %s\n", e.what()); return false; }
     return true;
 }
@@ -73,7 +73,7 @@ static int cmd_dry(const FaultCampaign& c, const OutPaths& out) {
         cov.mark(f); pending.erase(std::remove(pending.begin(), pending.end(), bi), pending.end());
     }
     std::printf("\ncoverage: %zu unique tuples across %zu injections\n", cov.unique(), cov.total());
-    write_reports(c, planned, cov, out);
+    write_reports(c, planned, CoverageTracker(), out);     // nothing was injected
     return 0;
 }
 
@@ -83,11 +83,12 @@ static int cmd_live(const FaultCampaign& c, const std::string& armPort, const st
                     const OutPaths& out) {
     SerialTransport armT(armPort), dutT(dutPort);
     RegClient reg(armT);
-    SerialDutRunner dut(dutT);
+    SerialDutRunner dut(dutT, 6);        // 6 reads of 0.5 s; a target answers within 0.1 s
     CoverageTracker cov;
     CampaignRunner runner(reg, dut, cov);
     // give each arm time to reach + apply on the FPGA before the STM32 runs
     runner.set_after_arm([] { std::this_thread::sleep_for(std::chrono::milliseconds(40)); });
+    runner.set_confirm(true);    // no evidence from a run in which the FPGA injected nothing
 
     banner(c, "LIVE (arming FPGA + driving STM32):");
     auto rs = runner.run(c);

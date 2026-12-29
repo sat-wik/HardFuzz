@@ -11,7 +11,7 @@ proceed in parallel once you have a board; **integration** needs all three.
 
 ## Phase 0 — Tools & decisions
 
-- [ ] Install: **KiCad 10**, **ESP-IDF v5.x**, **Flutter SDK**, and the iCE40 tools **yosys**,
+- [ ] Install: **KiCad 10**, **ESP-IDF v5.5.7**, **Flutter SDK**, and the iCE40 tools **yosys**,
       **nextpnr-ice40** and **icestorm** (the OSS CAD Suite has all three, see
       [HardFuzz_FPGA_Port_iCE40.md](HardFuzz_FPGA_Port_iCE40.md)). Vivado is not needed.
 - [ ] Decide fab/assembly: JLCPCB or PCBWay (they can also place the QFP/QFN parts for you).
@@ -125,17 +125,23 @@ Steps:
 
 ---
 
-## Phase 5 — ESP32 firmware  ⚠️ (NimBLE bring-up)
+## Phase 5 — ESP32 firmware  ⚠️ (first run on hardware)
+
+It builds, and its campaign logic is tested on a PC (`make -C firmware test-esp32`). Bluetooth and
+the UARTs have never run.
 
 - [ ] `cd firmware/esp32 && idf.py set-target esp32s3 && idf.py build`.
 - [ ] Flash over J6, the port marked **"ESP32 USB"**: `idf.py -p <port> flash monitor`.
-- [ ] ⚠️ **Bring up NimBLE advertising** — the scaffolded host init in
-      [ble_service.cpp](../firmware/esp32/main/ble_service.cpp) needs an on-hardware pass
-      (verify against the ESP-IDF `bleprph` example). Scan with **nRF Connect** on a phone;
-      confirm "HardFuzz" advertises and the 5 characteristics enumerate.
+- [ ] ⚠️ **Bluetooth:** the console says `advertising as "HardFuzz"`. Scan with **nRF Connect** on a
+      phone: "HardFuzz" shows up with its service UUID, and after connecting there are 5
+      characteristics and D50 ("BLE") lights. If not, compare
+      [ble_service.cpp](../firmware/esp32/main/ble_service.cpp) with the ESP-IDF `bleprph` example.
+- [ ] **Memory:** push the longest campaign you want to use. The console then prints the lowest
+      free stack and heap so far. Neither was measured on a chip yet.
 - [ ] **UART sanity:** confirm the ESP↔FPGA UART (IO17/18) with a logic analyzer; send a
       **manual arm** (write `10 00 05 00 03 00` to Control: SPI, frame 5, bit 3) and confirm D43
-      ("ARM") lights. The injection itself needs a target on the bus (Phase 7).
+      ("ARM") lights and Status says "armed". "FPGA does not answer" means that this UART or the
+      FPGA is not working. STOP (write `02`) turns D43 off. The injection itself needs a target on the bus (Phase 7).
 - [ ] Confirm the ESP↔DUT UART (IO4/5) at J7. It passes through U13 and U10, so it works only
       when the FPGA is configured (CDONE enables both buffers) **and** a target supplies `VREF`.
 - **Done when:** the board advertises over BLE and can arm the FPGA.
@@ -144,11 +150,14 @@ Steps:
 
 ## Phase 6 — Phone app
 
-- [ ] `cd app && flutter create . && flutter pub get` (generates `android/` + `ios/`).
+- [ ] `cd app && flutter create --empty --platforms=android,ios . && flutter pub get` (generates `android/`
+      + `ios/`), then `flutter analyze && flutter test`.
 - [ ] **BLE permissions:** iOS `Info.plist` → `NSBluetoothAlwaysUsageDescription`; Android
-      `AndroidManifest.xml` → `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` (+ location on older API).
+      `AndroidManifest.xml` → `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` (+ location on older API). The
+      exact lines are in [app/README.md](../app/README.md).
 - [ ] `flutter run` on a **physical phone** (BLE needs real hardware).
-- **Done when:** the app scans, connects, and shows Device Info.
+- **Done when:** the app scans, connects, and shows Device Info with "FPGA ready" and, once a
+  target is connected, its `VREF`.
 
 ---
 
@@ -180,7 +189,7 @@ HardFuzz: SPI MISO, UART_TTX, UART2_TX, SPIO_SCLK, SPIO_MOSI, SPIO_CS, TRIG_OUT.
 - [ ] Flash the DUT (STM32) with the run-command firmware
       ([firmware/src/main_multi.c](../firmware/src/main_multi.c)).
 - [ ] **CAN, from a PC.** Do this before you move the UART in the next step: it uses the NUCLEO's
-      ST-LINK port, and the phone app has no CAN campaign yet. Wire two SN65HVD230 modules and run
+      ST-LINK port. Wire two SN65HVD230 modules and run
       `host/campaigns/can.json` (12 scenarios) as described under "CAN" in
       [firmware/README.md](../firmware/README.md). It has only run in simulation so far. With the
       injector off the NUCLEO must report "CAN clean"; if not, fix the wiring first. Do not run a
@@ -193,7 +202,7 @@ HardFuzz: SPI MISO, UART_TTX, UART2_TX, SPIO_SCLK, SPIO_MOSI, SPIO_CS, TRIG_OUT.
 - [ ] In the app: pick **"Mixed SPI + I2C"**, **Push & Run**, watch results stream, tap
       **Export PDF**.
 - [ ] Cross-check against the known-good host result: `host/campaigns/multi.json` was **7/7**
-      on the v1 bench flow — the standalone run should match.
+      on the v1 bench flow. The app's preset has the same 7 faults, so expect 7/7.
 - **Done when:** a full campaign runs from the phone with no PC, results stream live, and the
       evidence PDF exports.
 
@@ -213,10 +222,10 @@ HardFuzz: SPI MISO, UART_TTX, UART2_TX, SPIO_SCLK, SPIO_MOSI, SPIO_CS, TRIG_OUT.
 |---|---|---|
 | Board top-level RTL (Ph.4) | Medium: builds and simulates, never run on a board | `make sim`, `make sim-ice40` and `make bit-ice40` after every RTL change |
 | Power at first plug-in (Ph.3) | Medium: +5V overshoot | Scope on TP1, peak below 6 V |
-| NimBLE advertising (Ph.5) | Medium — the one firmware TODO | Follow ESP-IDF `bleprph`; verify with nRF Connect |
+| Bluetooth and UARTs (Ph.5) | Medium: builds, never run on a board | Follow ESP-IDF `bleprph`; verify with nRF Connect |
 | Antenna (Ph.2) | Medium: silent BLE range loss | The ESP32 antenna hangs over the top edge; keep metal and the enclosure away from it |
 | Generic parts (Ph.2) | Low: procurement | Part numbers are in `bom.csv` |
 
 The fault cores, the campaign engine, the schematic and layout, the wire contracts and the app
 logic are in the repo, and so is the board top-level RTL (built and
-simulated). Still open: the first run on a board and the NimBLE bring-up.
+simulated). Still open: the first run on a board, for the FPGA and for the ESP32.

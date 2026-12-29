@@ -34,6 +34,7 @@ module spi_slave (
     // frame/bit position for the injector and host status
     output reg  [15:0] frame_idx,   // byte index of the frame in flight
     output wire [2:0]  bit_num,     // byte-bit on MISO now (7=MSB..0=LSB)
+    output wire        bit_taken,   // 1-cycle strobe: the master has just sampled that bit
     input  wire        clr_frame    // 1-cycle: reset frame_idx to 0
 );
     // ---- synchronize the asynchronous SPI inputs ----------------------------
@@ -63,6 +64,7 @@ module spi_slave (
 
     assign miso_bit = tx_byte[3'd7 - tx_pos];
     assign bit_num  = 3'd7 - tx_pos;
+    assign bit_taken = cs_active & sclk_rise;
 
     always @(posedge clk) begin
         if (rst) begin
