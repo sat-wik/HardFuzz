@@ -35,6 +35,8 @@ python3 gen/export_fab.py        # gerbers, drill, positions, BOM, assembly draw
 
 - [ ] **DRC:** 0 errors, 0 unconnected items, 0 schematic parity issues. Warnings about
       silkscreen over the board edge are expected (USB connectors, CAN terminal, ESP32 antenna).
+      So is one warning that U12 does not match its library footprint: its 12 ground holes are
+      0.3 mm here, not KiCad's 0.2 mm.
       The command prints one count for errors and warnings together. The report marks each item
       as `error` or `warning`.
 - [ ] The top silkscreen reads "HardFuzz v1 rev B" and both outer layers have ground pours. If
@@ -54,8 +56,9 @@ python3 gen/export_fab.py        # gerbers, drill, positions, BOM, assembly draw
       stock was thin and lead times were long. Stock figures age, so check again.
 - [ ] F1 must be reflowed or fitted with hot air, not an iron.
 - [ ] Order boards (4 layers, 1.6 mm, 7628 prepreg, ENIG) and parts, or fab assembly with the
-      position file. The fab must accept 0.2 mm drills (12 vias under the ESP32) and a 0.15 mm
-      annular ring (USB-C pins and vias). For assembly, check part rotations in the fab's preview.
+      position file. The smallest plated hole is 0.3 mm. The fab must accept a 0.15 mm
+      annular ring (USB-C pins, the 12 holes under the ESP32, and vias). For assembly, check part
+      rotations in the fab's preview.
 - [ ] Populate: U1 is a TQFP-144 with 0.5 mm leads. U2 is a QFN-64 with a ground pad underneath,
       so it needs a stencil and hot air or reflow. Leave **J8** unfitted (fallback programming
       header). U14 must be the SN74CBTLV3125 bus switch, not a 74LVC125 buffer. Do not swap U6

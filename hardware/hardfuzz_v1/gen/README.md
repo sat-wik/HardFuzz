@@ -89,7 +89,9 @@ Both need KiCad's own Python, for `pcbnew`.
 If `route_board.py` is interrupted, or stops because a net is still open, the board file is left routed but
 without pours and silkscreen. A finished board reads "HardFuzz v1 rev B" on the top silkscreen. If
 yours does not, fix the reported error and run both steps again. DRC must then give 0 errors and 0
-unconnected items; warnings about silkscreen over the board edge are expected.
+unconnected items. Warnings about silkscreen over the board edge are expected, and one that U12's
+footprint differs from the library: `board_layout.py` widens any hole under 0.3 mm to 0.3 mm, the size
+of our vias. Some board houses charge extra below that.
 
 `kigen_pcb.py`, `pcb_layout.py` and `place_board.py` are superseded and refuse to run, because
 they would overwrite the routed board.
